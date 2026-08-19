@@ -1,0 +1,127 @@
+{
+  "expo": {
+    "name": "wms88log-mobile",
+    "slug": "wms88log-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "wms88logmobile",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundImage": "./assets/images/android-icon-background.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "edgeToEdgeEnabled": true,
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#ffffff",
+          "dark": {
+            "backgroundColor": "#000000"
+          }
+        }
+      ]
+    ],
+    "extra": {
+      "apiBaseUrl": "http://localhost:3100/api/v1",
+      "exchangeApi": {
+        "requestsPath": "/exchange-request/filtered",
+        "createRequestPath": "/exchange-request",
+        "updateRequestPath": "/exchange-request/:id",
+        "deleteRequestPath": "/exchange-request/:id",
+        "itemUnitCreatePath": "/item-unit",
+        "itemUnitFilteredPath": "/item-unit/filtered",
+        "itemUnitUpdatePath": "/item-unit/:id",
+        "locationFilteredPath": "/location/filtered",
+        "itemConditionFilteredPath": "/item-condition/filtered",
+        "scrapLocationCode": "RAK-SCRAP",
+        "returnConditionName": "BEKAS"
+      },
+      "exchangeRequestApi": {
+        "filteredPath": "/exchange-request/filtered",
+        "createPath": "/exchange-request",
+        "updatePath": "/exchange-request/:id",
+        "deletePath": "/exchange-request/:id"
+      },
+      "itemUnitApi": {
+        "filteredPath": "/item-unit/filtered",
+        "createPath": "/item-unit",
+        "updatePath": "/item-unit/:id",
+        "deletePath": "/item-unit/:id",
+        "byCodePath": "/item-unit/by-code/:code"
+      },
+      "stockTransactionApi": {
+        "filteredPath": "/stock-transaction/filtered",
+        "createPath": "/stock-transaction"
+      },
+      "locationApi": {
+        "filteredPath": "/location/filtered",
+        "byCodePath": "/location/by-code/:code"
+      },
+      "itemConditionApi": {
+        "filteredPath": "/item-condition/filtered"
+      },
+      "exchangeFlow": {
+        "scrapLocationCode": "RAK-SCRAP",
+        "returnConditionName": "BEKAS"
+      },
+      "inboundApi": {
+        "inboundBatchFilteredPath": "/inbound-batch/filtered",
+        "inboundBatchCreatePath": "/inbound-batch",
+        "itemFilteredPath": "/item/filtered",
+        "itemUnitCreatePath": "/item-unit",
+        "locationFilteredPath": "/location/filtered",
+        "itemConditionFilteredPath": "/item-condition/filtered",
+        "inventoryCreatePath": "/inventory",
+        "inventoryFilteredPath": "/inventory/filtered",
+        "inventoryUpdatePath": "/inventory/:id",
+        "stockTransactionCreatePath": "/stock-transaction",
+        "goodConditionName": "BARU",
+        "serializedItemKeywords": [
+          "BAN",
+          "AKI"
+        ],
+        "bulkItemKeywords": [
+          "OLI",
+          "BAUT"
+        ],
+        "defaultInboundType": "IN",
+        "defaultItemUnitStatus": "AVAILABLE"
+      },
+      "opnameApi": {
+        "opnameSessionCreatePath": "/opname-session",
+        "opnameSessionFilteredPath": "/opname-session/filtered",
+        "opnameSessionUpdatePath": "/opname-session/:id",
+        "opnameDetailCreatePath": "/opname-detail",
+        "opnameDetailFilteredPath": "/opname-detail/filtered",
+        "opnameDetailUpdatePath": "/opname-detail/:id",
+        "inventoryFilteredPath": "/inventory/filtered"
+      },
+      "stockApi": {
+        "racksPath": "/stock/racks",
+        "historyPath": "/stock/audits",
+        "saveAuditPath": "/stock/audits"
+      }
+    },
+    "experiments": {
+      "reactCompiler": true
+    }
+  }
+}
