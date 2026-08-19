@@ -1,6 +1,6 @@
-# WMS88LOG Mobile
+# Warsa-Mobile
 
-React Native app with Expo and React Navigation.
+Cross-platform mobile client built for field operators and warehouse staff. Streamlines fast barcode/QR scanning, stock opname, item picking, packing, and real-time bin-to-bin stock movement updates.
 
 ## Get started
 
