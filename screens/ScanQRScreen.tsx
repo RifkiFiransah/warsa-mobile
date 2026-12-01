@@ -31,7 +31,7 @@ export default function ScanQRScreen() {
   const [scanInfoMessage, setScanInfoMessage] = useState("");
   const cameraRef = useRef<CameraView>(null);
   const lastHandledScanRef = useRef({ value: "", at: 0 });
-  const canSeeQuantity = user?.roleName === "Administrator";
+  const canSeeQuantity = false;
 
   useEffect(() => {
     const requestCameraPermission = async () => {

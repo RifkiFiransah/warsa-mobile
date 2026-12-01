@@ -59,26 +59,33 @@ const resolvedApiBaseUrl = resolveApiBaseUrl();
 
 const normalizeRoleName = (
   roleName: string | undefined,
-): "Checker" | "Administrator" => {
+): "Checker" | null => {
   if (!roleName) {
-    return "Checker";
+    return null;
   }
 
   const normalized = roleName.trim().toLowerCase();
-  if (normalized === "administrator" || normalized === "admin") {
-    return "Administrator";
+  if (normalized === "checker") {
+    return "Checker";
   }
 
-  return "Checker";
+  return null;
 };
 
 const normalizeUser = (payload: LoginResponse["data"]): AuthUser => {
+  const roleName = normalizeRoleName(payload?.role_name);
+  const roleId = Number(payload?.role_id ?? 0);
+
+  if (roleName !== "Checker" || roleId !== 3) {
+    throw new Error("Akses mobile hanya untuk role Checker.");
+  }
+
   return {
     id: Number(payload?.id ?? 0),
     username: String(payload?.username ?? ""),
     fullName: String(payload?.full_name ?? ""),
-    roleId: Number(payload?.role_id ?? 0),
-    roleName: normalizeRoleName(payload?.role_name),
+    roleId,
+    roleName,
   };
 };
 
@@ -184,7 +191,11 @@ export const getStoredSession = async (): Promise<AuthSession | null> => {
 
   try {
     const parsed = JSON.parse(raw) as AuthSession;
-    if (!parsed?.token || !parsed?.user) {
+    const roleName = normalizeRoleName(parsed?.user?.roleName);
+    const roleId = Number(parsed?.user?.roleId ?? 0);
+
+    if (!parsed?.token || !parsed?.user || roleName !== "Checker" || roleId !== 3) {
+      await AsyncStorage.removeItem(AUTH_STORAGE_KEY);
       return null;
     }
 
@@ -192,7 +203,8 @@ export const getStoredSession = async (): Promise<AuthSession | null> => {
       token: parsed.token,
       user: {
         ...parsed.user,
-        roleName: normalizeRoleName(parsed.user.roleName),
+        roleId,
+        roleName,
       },
     };
   } catch {

@@ -5,7 +5,6 @@ import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useAuth } from "../hooks/useAuth";
 
 import InboundScreen from "@/screens/InboundScreen";
-import AdminDashboardScreen from "../screens/AdminDashboardScreen";
 import DashboardScreen from "../screens/DashboardScreen";
 import ExchangeScreen from "../screens/ExchangeScreen";
 import ScanQRScreen from "../screens/ScanQRScreen";
@@ -43,8 +42,6 @@ export default function BottomNavigator() {
     ]);
   };
 
-  const isAdmin = user?.roleName === "Administrator";
-
   return (
     <Tab.Navigator
       screenOptions={{
@@ -68,131 +65,57 @@ export default function BottomNavigator() {
         },
       }}
     >
-      {isAdmin ? (
-        <>
-          <Tab.Screen
-            name="AdminDashboard"
-            component={AdminDashboardScreen}
-            options={{
-              title: "Dashboard",
-              tabBarIcon: ({ color, size }) => (
-                <Ionicons name="grid" size={size} color={color} />
-              ),
-            }}
-          />
+      <Tab.Screen
+        name="Dashboard"
+        component={DashboardScreen}
+        options={{
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="grid" size={size} color={color} />
+          ),
+        }}
+      />
 
-          {/* <Tab.Screen
-            name="MonitoringExchange"
-            component={AdminExchangeMonitoringScreen}
-            options={{
-              title: "Exchange",
-              tabBarIcon: ({ color, size }) => (
-                <Ionicons name="repeat" size={size} color={color} />
-              ),
-            }}
-          /> */}
+      <Tab.Screen
+        name="Inbound"
+        component={InboundScreen}
+        options={{
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="download" size={size} color={color} />
+          ),
+        }}
+      />
 
-          <Tab.Screen
-            name="ScanTracking"
-            component={ScanQRScreen}
-            options={{
-              title: "Scan Tracking",
-              tabBarIcon: ({ color, size }) => (
-                <Ionicons name="qr-code-outline" size={size} color={color} />
-              ),
-            }}
-          />
+      <Tab.Screen
+        name="ScanQR"
+        component={ScanQRScreen}
+        options={{
+          tabBarLabel: "Scan QR",
+          tabBarIcon: () => null,
+          tabBarButton: (props) => (
+            <ScanQRButton onPress={props.onPress as () => void} />
+          ),
+        }}
+      />
 
-          {/* <Tab.Screen
-            name="ScanTracking"
-            component={ScanQRScreen}
-            options={{
-              tabBarLabel: "Scan",
-              title: "Scan Tracking",
-              tabBarIcon: () => null,
-              tabBarButton: (props) => (
-                <ScanQRButton onPress={props.onPress as () => void} />
-              ),
-            }}
-          /> */}
+      <Tab.Screen
+        name="Exchange"
+        component={ExchangeScreen}
+        options={{
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="repeat" size={size} color={color} />
+          ),
+        }}
+      />
 
-          {/* <Tab.Screen
-            name="MonitoringInbound"
-            component={AdminInboundMonitoringScreen}
-            options={{
-              title: "Inbound",
-              tabBarIcon: ({ color, size }) => (
-                <Ionicons name="download" size={size} color={color} />
-              ),
-            }}
-          />
-
-          <Tab.Screen
-            name="StockOpnameAdmin"
-            component={AdminStockOpnameScreen}
-            options={{
-              title: "Opname",
-              tabBarIcon: ({ color, size }) => (
-                <Ionicons name="layers" size={size} color={color} />
-              ),
-            }}
-          /> */}
-        </>
-      ) : (
-        <>
-          <Tab.Screen
-            name="Dashboard"
-            component={DashboardScreen}
-            options={{
-              tabBarIcon: ({ color, size }) => (
-                <Ionicons name="grid" size={size} color={color} />
-              ),
-            }}
-          />
-
-          <Tab.Screen
-            name="Inbound"
-            component={InboundScreen}
-            options={{
-              tabBarIcon: ({ color, size }) => (
-                <Ionicons name="download" size={size} color={color} />
-              ),
-            }}
-          />
-
-          <Tab.Screen
-            name="ScanQR"
-            component={ScanQRScreen}
-            options={{
-              tabBarLabel: "Scan QR",
-              tabBarIcon: () => null,
-              tabBarButton: (props) => (
-                <ScanQRButton onPress={props.onPress as () => void} />
-              ),
-            }}
-          />
-
-          <Tab.Screen
-            name="Exchange"
-            component={ExchangeScreen}
-            options={{
-              tabBarIcon: ({ color, size }) => (
-                <Ionicons name="repeat" size={size} color={color} />
-              ),
-            }}
-          />
-
-          <Tab.Screen
-            name="Stock"
-            component={StockScreen}
-            options={{
-              tabBarIcon: ({ color, size }) => (
-                <Ionicons name="layers" size={size} color={color} />
-              ),
-            }}
-          />
-        </>
-      )}
+      <Tab.Screen
+        name="Stock"
+        component={StockScreen}
+        options={{
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="layers" size={size} color={color} />
+          ),
+        }}
+      />
     </Tab.Navigator>
   );
 }

@@ -1,4 +1,4 @@
-export type UserRole = "Checker" | "Administrator";
+export type UserRole = "Checker";
 
 export type AuthUser = {
   id: number;
