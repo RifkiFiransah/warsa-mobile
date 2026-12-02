@@ -1,8 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import React from "react";
-import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { useAuth } from "../hooks/useAuth";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { colors, layout, radius, typography } from "../constants/theme";
 
 import InboundScreen from "@/screens/InboundScreen";
 import DashboardScreen from "../screens/DashboardScreen";
@@ -12,56 +13,50 @@ import StockScreen from "../screens/StockScreen";
 
 const Tab = createBottomTabNavigator();
 
-function ScanQRButton({ onPress }: { onPress?: () => void }) {
+interface ScanTabButtonProps {
+  onPress?: () => void;
+  focused?: boolean;
+}
+
+function ScanTabButton({ onPress, focused }: ScanTabButtonProps) {
   return (
     <TouchableOpacity
-      style={styles.scanButton}
+      style={styles.scanTab}
       onPress={onPress}
-      activeOpacity={0.8}
+      activeOpacity={0.85}
+      accessibilityRole="button"
+      accessibilityLabel="Scan QR"
+      accessibilityState={{ selected: focused }}
     >
-      <View style={styles.scanButtonInner}>
-        <Ionicons name="qr-code-outline" size={30} color="#fff" />
+      <View style={[styles.scanCircle, focused && styles.scanCircleActive]}>
+        <Ionicons name="qr-code" size={26} color="#FFFFFF" />
       </View>
+      <Text style={[styles.scanLabel, focused && styles.scanLabelActive]}>
+        Scan
+      </Text>
     </TouchableOpacity>
   );
 }
 
 export default function BottomNavigator() {
-  const { logout, user } = useAuth();
-
-  const handleLogout = () => {
-    Alert.alert("Keluar", "Apakah Anda yakin ingin logout?", [
-      { text: "Batal", style: "cancel" },
-      {
-        text: "Logout",
-        style: "destructive",
-        onPress: () => {
-          void logout();
-        },
-      },
-    ]);
-  };
+  const insets = useSafeAreaInsets();
 
   return (
     <Tab.Navigator
       screenOptions={{
-        headerRight: () => (
-          <TouchableOpacity
-            onPress={handleLogout}
-            style={styles.logoutButton}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="log-out-outline" size={16} color="#DC2626" />
-            <Text style={styles.logoutText}>Logout</Text>
-          </TouchableOpacity>
-        ),
+        headerShown: false,
+        tabBarHideOnKeyboard: true,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textMuted,
+        tabBarLabelStyle: styles.tabLabel,
         tabBarStyle: {
-          height: 120,
-          paddingBottom: 20,
-          paddingTop: 12,
-        },
-        headerStyle: {
-          height: 100,
+          height: layout.tabBarHeight + insets.bottom,
+          paddingTop: 6,
+          paddingBottom: insets.bottom,
+          backgroundColor: colors.surface,
+          borderTopWidth: 1,
+          borderTopColor: colors.border,
+          elevation: 0,
         },
       }}
     >
@@ -69,8 +64,13 @@ export default function BottomNavigator() {
         name="Dashboard"
         component={DashboardScreen}
         options={{
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="grid" size={size} color={color} />
+          tabBarLabel: "Beranda",
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons
+              name={focused ? "grid" : "grid-outline"}
+              size={22}
+              color={color}
+            />
           ),
         }}
       />
@@ -79,8 +79,13 @@ export default function BottomNavigator() {
         name="Inbound"
         component={InboundScreen}
         options={{
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="download" size={size} color={color} />
+          tabBarLabel: "Inbound",
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons
+              name={focused ? "download" : "download-outline"}
+              size={22}
+              color={color}
+            />
           ),
         }}
       />
@@ -89,10 +94,13 @@ export default function BottomNavigator() {
         name="ScanQR"
         component={ScanQRScreen}
         options={{
-          tabBarLabel: "Scan QR",
+          tabBarLabel: () => null,
           tabBarIcon: () => null,
           tabBarButton: (props) => (
-            <ScanQRButton onPress={props.onPress as () => void} />
+            <ScanTabButton
+              onPress={props.onPress as (() => void) | undefined}
+              focused={props.accessibilityState?.selected ?? false}
+            />
           ),
         }}
       />
@@ -101,8 +109,13 @@ export default function BottomNavigator() {
         name="Exchange"
         component={ExchangeScreen}
         options={{
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="repeat" size={size} color={color} />
+          tabBarLabel: "Exchange",
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons
+              name={focused ? "repeat" : "repeat-outline"}
+              size={22}
+              color={color}
+            />
           ),
         }}
       />
@@ -111,8 +124,13 @@ export default function BottomNavigator() {
         name="Stock"
         component={StockScreen}
         options={{
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="layers" size={size} color={color} />
+          tabBarLabel: "Stok",
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons
+              name={focused ? "layers" : "layers-outline"}
+              size={22}
+              color={color}
+            />
           ),
         }}
       />
@@ -121,40 +139,42 @@ export default function BottomNavigator() {
 }
 
 const styles = StyleSheet.create({
-  logoutButton: {
-    marginRight: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderWidth: 1,
-    borderColor: "#FECACA",
-    borderRadius: 999,
-    backgroundColor: "#FEF2F2",
+  tabLabel: {
+    fontSize: typography.tiny,
+    fontWeight: "600",
+    marginTop: 2,
   },
-  logoutText: {
-    color: "#DC2626",
-    fontSize: 12,
-    fontWeight: "700",
-  },
-  scanButton: {
+  scanTab: {
     flex: 1,
     alignItems: "center",
-    justifyContent: "center",
+    justifyContent: "flex-start",
+    marginTop: -18,
   },
-  scanButtonInner: {
-    width: 62,
-    height: 62,
-    borderRadius: 31,
-    backgroundColor: "#2563EB",
+  scanCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 35,
-    shadowColor: "#2563EB",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    elevation: 8,
+    borderWidth: 3,
+    borderColor: colors.surface,
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    elevation: 5,
+  },
+  scanCircleActive: {
+    backgroundColor: colors.primaryDark,
+  },
+  scanLabel: {
+    marginTop: 2,
+    fontSize: typography.tiny,
+    fontWeight: "600",
+    color: colors.textMuted,
+  },
+  scanLabelActive: {
+    color: colors.primary,
   },
 });

@@ -24,7 +24,16 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import LogoutButton from "../components/LogoutButton";
 import { normalizeScanValue } from "../constants/scanNormalizer";
+import {
+  colors,
+  radius,
+  statusTone,
+  toneStyles,
+  typography,
+} from "../constants/theme";
 import {
   fetchInboundEntriesByBatch,
   fetchInboundReferenceData,
@@ -45,6 +54,7 @@ const INBOUND_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 export default function InboundScreen() {
   const [view, setView] = useState<ScreenView>("list");
   const [isLoadingReference, setIsLoadingReference] = useState(true);
+  const [referenceError, setReferenceError] = useState<string | null>(null);
 
   const [batches, setBatches] = useState<InboundBatch[]>([]);
   const [serializedItemOptions, setSerializedItemOptions] = useState<
@@ -190,6 +200,7 @@ export default function InboundScreen() {
 
       if (!silent) {
         setIsLoadingReference(true);
+        setReferenceError(null);
       }
 
       try {
@@ -252,9 +263,10 @@ export default function InboundScreen() {
         });
       } catch (error) {
         if (!silent) {
-          Alert.alert(
-            "Gagal memuat data inbound",
-            error instanceof Error ? error.message : String(error),
+          setReferenceError(
+            error instanceof Error
+              ? error.message
+              : "Gagal memuat data inbound.",
           );
         }
       } finally {
@@ -267,7 +279,11 @@ export default function InboundScreen() {
   );
 
   useEffect(() => {
-    void loadReferenceData();
+    const timeoutId = setTimeout(() => {
+      void loadReferenceData();
+    }, 0);
+
+    return () => clearTimeout(timeoutId);
   }, [loadReferenceData]);
 
   useEffect(() => {
@@ -292,13 +308,21 @@ export default function InboundScreen() {
 
   useEffect(() => {
     if (selectedItemMode === "serialized" && quantityInput !== "1") {
-      setQuantityInput("1");
+      const timeoutId = setTimeout(() => {
+        setQuantityInput("1");
+      }, 0);
+
+      return () => clearTimeout(timeoutId);
     }
   }, [quantityInput, selectedItemMode]);
 
   useEffect(() => {
     if (view === "detail" && selectedBatchId) {
-      void loadInboundEntries(selectedBatchId);
+      const timeoutId = setTimeout(() => {
+        void loadInboundEntries(selectedBatchId);
+      }, 0);
+
+      return () => clearTimeout(timeoutId);
     }
   }, [loadInboundEntries, selectedBatchId, view]);
 
@@ -538,79 +562,170 @@ export default function InboundScreen() {
     }
   };
 
-  const renderBatchCard = ({ item }: { item: InboundBatch }) => (
-    <TouchableOpacity
-      onPress={() => handleOpenBatchDetail(item)}
-      style={styles.batchCard}
-      activeOpacity={0.85}
-    >
-      <View style={styles.batchTopRow}>
-        <Text style={styles.batchId}>{item.batchNumber || item.id}</Text>
-        <MaterialIcons name="chevron-right" size={22} color="#6B7280" />
-      </View>
-      <Text style={styles.batchMeta}>Supplier: {item.supplier}</Text>
-      <Text style={styles.batchMeta}>ETA: {item.eta}</Text>
-      <Text style={styles.batchMeta}>Status: {item.status || "-"}</Text>
-    </TouchableOpacity>
-  );
+  const renderBatchCard = ({ item }: { item: InboundBatch }) => {
+    const palette = toneStyles[statusTone(item.status)];
+
+    return (
+      <TouchableOpacity
+        onPress={() => handleOpenBatchDetail(item)}
+        style={styles.batchCard}
+        activeOpacity={0.85}
+        accessibilityRole="button"
+        accessibilityLabel={`Batch ${item.batchNumber || item.id}, status ${item.status || "tidak diketahui"}`}
+      >
+        <View style={styles.batchTopRow}>
+          <Text style={styles.batchId} numberOfLines={1}>
+            {item.batchNumber || item.id}
+          </Text>
+          <View
+            style={[
+              styles.statusPill,
+              { backgroundColor: palette.bg, borderColor: palette.border },
+            ]}
+          >
+            <Text style={[styles.statusPillText, { color: palette.fg }]}>
+              {item.status || "TANPA STATUS"}
+            </Text>
+          </View>
+        </View>
+        <View style={styles.batchMetaRow}>
+          <MaterialIcons name="business" size={15} color={colors.textMuted} />
+          <Text style={styles.batchMeta} numberOfLines={1}>
+            Supplier: {item.supplier || "-"}
+          </Text>
+        </View>
+        <View style={styles.batchMetaRow}>
+          <MaterialIcons name="event" size={15} color={colors.textMuted} />
+          <Text style={styles.batchMeta}>ETA: {item.eta || "-"}</Text>
+        </View>
+        <View style={styles.batchOpenRow}>
+          <Text style={styles.batchOpenText}>Buka batch</Text>
+          <MaterialIcons
+            name="chevron-right"
+            size={20}
+            color={colors.primary}
+          />
+        </View>
+      </TouchableOpacity>
+    );
+  };
 
   if (view === "list") {
     return (
-      <ScrollView
-        style={styles.screen}
-        contentContainerStyle={styles.contentContainer}
-      >
-        <Text style={styles.headerTitle}>Inbound</Text>
-        <Text style={styles.headerSubtitle}>
-          Pilih batch inbound yang ingin diproses
-        </Text>
-
-        <View style={styles.sectionCard}>
-          <View style={styles.sectionTitleRow}>
-            <Text style={styles.sectionTitle}>Daftar Batch Inbound</Text>
-            <TouchableOpacity
-              style={styles.refreshChip}
-              onPress={() => void loadReferenceData()}
-            >
-              <MaterialIcons name="refresh" size={16} color="#2563EB" />
-              <Text style={styles.refreshChipText}>Refresh</Text>
-            </TouchableOpacity>
+      <SafeAreaView style={styles.safeArea} edges={["top"]}>
+        <ScrollView
+          style={styles.screen}
+          contentContainerStyle={styles.contentContainer}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.screenHeader}>
+            <View style={styles.screenHeaderText}>
+              <Text style={styles.headerTitle}>Inbound</Text>
+              <Text style={styles.headerSubtitle}>
+                Pilih batch inbound yang ingin diproses
+              </Text>
+            </View>
+            <View style={styles.headerActions}>
+              <View style={styles.countBadge}>
+                <Text style={styles.countBadgeText}>{batches.length}</Text>
+              </View>
+              <LogoutButton />
+            </View>
           </View>
 
-          {isLoadingReference ? (
-            <View style={styles.loadingRow}>
-              <ActivityIndicator color="#2563EB" />
-              <Text style={styles.loadingText}>Memuat batch inbound...</Text>
+          <View style={styles.sectionCard}>
+            <View style={styles.sectionTitleRow}>
+              <Text style={styles.sectionTitle}>Daftar Batch Inbound</Text>
+              <TouchableOpacity
+                style={styles.refreshChip}
+                onPress={() => void loadReferenceData()}
+                accessibilityRole="button"
+                accessibilityLabel="Muat ulang daftar batch inbound"
+              >
+                <MaterialIcons name="refresh" size={16} color={colors.primary} />
+                <Text style={styles.refreshChipText}>Refresh</Text>
+              </TouchableOpacity>
             </View>
-          ) : null}
 
-          {!isLoadingReference && batches.length === 0 ? (
-            <Text style={styles.emptyText}>Belum ada data batch inbound.</Text>
-          ) : null}
+            {isLoadingReference ? (
+              <View style={styles.loadingRow}>
+                <ActivityIndicator color={colors.primary} />
+                <Text style={styles.loadingText}>Memuat batch inbound...</Text>
+              </View>
+            ) : null}
 
-          <FlatList
-            data={batches}
-            keyExtractor={(item) => item.id}
-            renderItem={renderBatchCard}
-            scrollEnabled={false}
-            contentContainerStyle={styles.batchList}
-          />
-        </View>
-      </ScrollView>
+            {!isLoadingReference && referenceError ? (
+              <View style={styles.errorBanner}>
+                <MaterialIcons
+                  name="error-outline"
+                  size={20}
+                  color={colors.danger}
+                />
+                <Text style={styles.errorBannerText}>{referenceError}</Text>
+                <TouchableOpacity
+                  style={styles.errorBannerAction}
+                  onPress={() => void loadReferenceData()}
+                  accessibilityRole="button"
+                  accessibilityLabel="Coba muat ulang batch inbound"
+                >
+                  <Text style={styles.errorBannerActionText}>Coba lagi</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+
+            {!isLoadingReference && !referenceError && batches.length === 0 ? (
+              <View style={styles.emptyState}>
+                <MaterialIcons
+                  name="inbox"
+                  size={30}
+                  color={colors.textMuted}
+                />
+                <Text style={styles.emptyTitle}>Belum ada batch inbound</Text>
+                <Text style={styles.emptyText}>
+                  Batch baru akan muncul di sini saat siap diproses.
+                </Text>
+                <TouchableOpacity
+                  style={styles.emptyAction}
+                  onPress={() => void loadReferenceData()}
+                  accessibilityRole="button"
+                  accessibilityLabel="Muat ulang daftar batch"
+                >
+                  <Text style={styles.emptyActionText}>Muat ulang</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+
+            <FlatList
+              data={batches}
+              keyExtractor={(item) => item.id}
+              renderItem={renderBatchCard}
+              scrollEnabled={false}
+              contentContainerStyle={styles.batchList}
+            />
+          </View>
+        </ScrollView>
+      </SafeAreaView>
     );
   }
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.contentContainer}
-    >
-      <View style={styles.headerRow}>
-        <TouchableOpacity style={styles.backButton} onPress={handleBackToList}>
-          <MaterialIcons name="arrow-back" size={20} color="#111827" />
-          <Text style={styles.backButtonText}>Kembali</Text>
-        </TouchableOpacity>
-      </View>
+    <SafeAreaView style={styles.safeArea} edges={["top"]}>
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={styles.contentContainer}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.headerRow}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={handleBackToList}
+            accessibilityRole="button"
+            accessibilityLabel="Kembali ke daftar batch"
+          >
+            <MaterialIcons name="arrow-back" size={20} color={colors.text} />
+            <Text style={styles.backButtonText}>Kembali</Text>
+          </TouchableOpacity>
+        </View>
 
       <Text style={styles.headerTitle}>Detail Inbound</Text>
       <Text style={styles.headerSubtitle}>
@@ -695,7 +810,7 @@ export default function InboundScreen() {
             placeholder={
               isQuantityReadonly ? "Qty serialized selalu 1" : "Contoh: 10"
             }
-            placeholderTextColor="#9CA3AF"
+            placeholderTextColor={colors.textMuted}
             editable={!isQuantityReadonly}
             selectTextOnFocus={!isQuantityReadonly}
             style={[
@@ -903,20 +1018,56 @@ export default function InboundScreen() {
             ))}
           </View>
         )}
-      </View>
-    </ScrollView>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: colors.bg,
+  },
   screen: {
     flex: 1,
-    backgroundColor: "#F1F3F6",
+    backgroundColor: colors.bg,
   },
   contentContainer: {
     padding: 18,
     gap: 14,
     paddingBottom: 28,
+  },
+  screenHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  screenHeaderText: {
+    flex: 1,
+    gap: 2,
+  },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  countBadge: {
+    minWidth: 34,
+    height: 34,
+    paddingHorizontal: 10,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primaryBg,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  countBadgeText: {
+    fontSize: typography.label,
+    fontWeight: "700",
+    color: colors.primaryDark,
   },
   headerRow: {
     flexDirection: "row",
@@ -926,12 +1077,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    paddingHorizontal: 10,
+    minHeight: 44,
+    paddingHorizontal: 12,
     paddingVertical: 8,
     borderWidth: 1,
-    borderColor: "#E4E7ED",
-    borderRadius: 10,
-    backgroundColor: "#FFFFFF",
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
   },
   backButtonText: {
     fontSize: 13,
@@ -939,28 +1091,28 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   headerTitle: {
-    fontSize: 21,
+    fontSize: typography.h1,
     fontWeight: "700",
-    color: "#111827",
+    color: colors.text,
     letterSpacing: -0.3,
   },
   headerSubtitle: {
-    fontSize: 13,
-    color: "#6B7280",
+    fontSize: typography.caption,
+    color: colors.textSub,
     marginTop: 2,
   },
   sectionCard: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: "#E4E7ED",
-    borderRadius: 14,
+    borderColor: colors.border,
+    borderRadius: radius.xl,
     padding: 14,
     gap: 12,
   },
   sectionTitle: {
-    fontSize: 15,
+    fontSize: typography.title,
     fontWeight: "700",
-    color: "#111827",
+    color: colors.text,
   },
   sectionTitleRow: {
     flexDirection: "row",
@@ -971,13 +1123,15 @@ const styles = StyleSheet.create({
   refreshChip: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 4,
+    minHeight: 44,
     borderWidth: 1,
-    borderColor: "#BFDBFE",
-    backgroundColor: "#EFF6FF",
-    borderRadius: 999,
+    borderColor: colors.primaryBorder,
+    backgroundColor: colors.primaryBg,
+    borderRadius: radius.pill,
     paddingVertical: 6,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
   },
   refreshChipText: {
     color: "#2563EB",
@@ -993,34 +1147,123 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: "#6B7280",
   },
+  errorBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    padding: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.danger,
+    backgroundColor: "#FEF2F2",
+  },
+  errorBannerText: {
+    flex: 1,
+    fontSize: typography.caption,
+    color: colors.danger,
+  },
+  errorBannerAction: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.danger,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  errorBannerActionText: {
+    fontSize: typography.caption,
+    fontWeight: "700",
+    color: colors.danger,
+  },
   batchList: {
     gap: 10,
   },
   batchCard: {
     borderWidth: 1,
-    borderColor: "#E4E7ED",
-    borderRadius: 12,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
     padding: 12,
-    gap: 4,
-    backgroundColor: "#FFFFFF",
+    gap: 8,
+    backgroundColor: colors.surface,
   },
   batchTopRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
   },
   batchId: {
-    fontSize: 14,
+    flex: 1,
+    fontSize: typography.body,
     fontWeight: "700",
-    color: "#111827",
+    color: colors.text,
+  },
+  statusPill: {
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  statusPillText: {
+    fontSize: typography.tiny,
+    fontWeight: "700",
+    letterSpacing: 0.3,
+  },
+  batchMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
   batchMeta: {
-    fontSize: 12,
-    color: "#6B7280",
+    flex: 1,
+    fontSize: typography.caption,
+    color: colors.textSub,
+  },
+  batchOpenRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 2,
+    marginTop: 2,
+  },
+  batchOpenText: {
+    fontSize: typography.caption,
+    fontWeight: "700",
+    color: colors.primary,
+  },
+  emptyState: {
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 20,
+    paddingHorizontal: 12,
+  },
+  emptyTitle: {
+    fontSize: typography.body,
+    fontWeight: "700",
+    color: colors.text,
   },
   emptyText: {
-    fontSize: 12,
-    color: "#9CA3AF",
+    fontSize: typography.caption,
+    color: colors.textSub,
+    textAlign: "center",
+    lineHeight: 18,
+  },
+  emptyAction: {
+    marginTop: 6,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: radius.md,
+    backgroundColor: colors.primaryBg,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyActionText: {
+    fontSize: typography.caption,
+    fontWeight: "700",
+    color: colors.primaryDark,
   },
   chipRow: {
     flexDirection: "row",
@@ -1057,8 +1300,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    backgroundColor: "#2563EB",
-    borderRadius: 10,
+    minHeight: 44,
+    backgroundColor: colors.primary,
+    borderRadius: radius.md,
     paddingVertical: 11,
     paddingHorizontal: 12,
   },
@@ -1073,10 +1317,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
+    minHeight: 44,
     borderWidth: 1,
-    borderColor: "#BFDBFE",
-    backgroundColor: "#EFF6FF",
-    borderRadius: 10,
+    borderColor: colors.primaryBorder,
+    backgroundColor: colors.primaryBg,
+    borderRadius: radius.md,
     paddingVertical: 11,
     paddingHorizontal: 12,
   },
@@ -1126,7 +1371,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scannerOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
@@ -1149,9 +1394,9 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   closeScanButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#FFFFFF",
@@ -1174,8 +1419,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: "#16A34A",
-    borderRadius: 10,
+    minHeight: 44,
+    backgroundColor: colors.success,
+    borderRadius: radius.md,
     paddingVertical: 13,
   },
   saveButtonDisabled: {

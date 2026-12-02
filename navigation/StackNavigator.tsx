@@ -1,6 +1,7 @@
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import React from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { colors } from "../constants/theme";
 import { useAuth } from "../hooks/useAuth";
 import LoginScreen from "../screens/LoginScreen";
 import BottomNavigator from "./BottomNavigator";
@@ -13,7 +14,7 @@ export default function StackNavigator() {
   if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#2563EB" />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -34,6 +35,6 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#F3F4F6",
+    backgroundColor: colors.bg,
   },
 });

@@ -5,31 +5,25 @@ import React, { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import LogoutButton from "../components/LogoutButton";
+import {
+  colors,
+  layout,
+  radius,
+  spacing,
+  toneStyles,
+  type Tone,
+  typography,
+} from "../constants/theme";
 import { useAuth } from "../hooks/useAuth";
 import { postFiltered } from "../services/apiClient";
-
-// ─── Design tokens ────────────────────────────────────────────────────────────
-const C = {
-  bg: "#F1F3F6",
-  surface: "#FFFFFF",
-  border: "#E4E7ED",
-  text: "#111827",
-  textSub: "#6B7280",
-  textMuted: "#9CA3AF",
-  blue: "#2563EB",
-  blueBg: "#EFF6FF",
-  green: "#16A34A",
-  greenBg: "#F0FDF4",
-  orange: "#D97706",
-  orangeBg: "#FFFBEB",
-  shadow: "#9BA3AF",
-} as const;
 
 const today = new Date().toLocaleDateString("id-ID", {
   weekday: "long",
@@ -79,152 +73,138 @@ const toTotal = (value: unknown, fallbackLength = 0) => {
   return fallbackLength;
 };
 
-// ─── Stat card ─────────────────────────────────────────────────────────────
-interface StatCardProps {
+function formatUpdatedAt(date: Date | null) {
+  if (!date) {
+    return "";
+  }
+
+  return date.toLocaleTimeString("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+interface MetricRowProps {
   icon: keyof typeof Ionicons.glyphMap;
-  accentColor: string;
-  accentBg: string;
+  tone: Tone;
   label: string;
+  hint: string;
   value: number;
   onPress: () => void;
 }
 
-function StatCard({
-  icon,
-  accentColor,
-  accentBg,
-  label,
-  value,
-  onPress,
-}: StatCardProps) {
-  const [pressed, setPressed] = useState(false);
+function MetricRow({ icon, tone, label, hint, value, onPress }: MetricRowProps) {
+  const palette = toneStyles[tone];
+
   return (
     <Pressable
-      style={[styles.card, pressed && styles.cardPressed]}
+      style={({ pressed }) => [
+        styles.metricRow,
+        pressed && styles.metricRowPressed,
+      ]}
       onPress={onPress}
-      onPressIn={() => setPressed(true)}
-      onPressOut={() => setPressed(false)}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${value}. ${hint}`}
     >
-      <View style={[styles.iconWrap, { backgroundColor: accentBg }]}>
-        <Ionicons name={icon} size={20} color={accentColor} />
+      <View style={[styles.metricIcon, { backgroundColor: palette.bg }]}>
+        <Ionicons name={icon} size={20} color={palette.fg} />
       </View>
-      <Text style={[styles.cardValue, { color: accentColor }]}>{value}</Text>
-      <Text style={styles.cardLabel}>{label}</Text>
+      <View style={styles.metricText}>
+        <Text style={styles.metricLabel}>{label}</Text>
+        <Text style={styles.metricHint}>{hint}</Text>
+      </View>
+      <Text style={[styles.metricValue, { color: palette.fg }]}>{value}</Text>
+      <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
     </Pressable>
   );
 }
 
-// ─── Section label ─────────────────────────────────────────────────────────
-function SectionLabel({ title }: { title: string }) {
-  return <Text style={styles.sectionLabel}>{title}</Text>;
+function SectionLabel({ title, meta }: { title: string; meta?: string }) {
+  return (
+    <View style={styles.sectionLabelRow}>
+      <Text style={styles.sectionLabel}>{title}</Text>
+      {meta ? <Text style={styles.sectionMeta}>{meta}</Text> : null}
+    </View>
+  );
 }
 
-// ─── Screen ────────────────────────────────────────────────────────────────
 export default function DashboardScreen() {
   const navigation = useNavigation<any>();
   const { user } = useAuth();
   const [stats, setStats] = useState<DashboardStats>(DEFAULT_STATS);
   const [isLoadingStats, setIsLoadingStats] = useState(true);
   const [statsError, setStatsError] = useState<string | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+
+  const loadStats = useCallback(async () => {
+    setIsLoadingStats(true);
+    setStatsError(null);
+
+    try {
+      const [
+        allExchange,
+        pendingExchange,
+        inboundBatches,
+        inboundTransactions,
+      ] = await Promise.all([
+        postFiltered<{ total?: number; data?: unknown[] }>(
+          exchangeFilteredPath,
+          { page: 1, perPage: 1 },
+        ),
+        postFiltered<{ total?: number; data?: unknown[] }>(
+          exchangeFilteredPath,
+          { status: "PENDING", page: 1, perPage: 1 },
+        ),
+        postFiltered<{ total?: number; data?: unknown[] }>(
+          inboundBatchFilteredPath,
+          { page: 1, perPage: 1 },
+        ),
+        postFiltered<{ total?: number; data?: unknown[] }>(
+          stockTransactionFilteredPath,
+          { type: "IN", page: 1, perPage: 1 },
+        ),
+      ]);
+
+      const inboundFromBatch = toTotal(
+        inboundBatches.total,
+        inboundBatches.data?.length ?? 0,
+      );
+      const inboundFromTransactions = toTotal(
+        inboundTransactions.total,
+        inboundTransactions.data?.length ?? 0,
+      );
+
+      setStats({
+        totalExchange: toTotal(
+          allExchange.total,
+          allExchange.data?.length ?? 0,
+        ),
+        requestPending: toTotal(
+          pendingExchange.total,
+          pendingExchange.data?.length ?? 0,
+        ),
+        barangMasuk: Math.max(inboundFromBatch, inboundFromTransactions),
+      });
+      setLastUpdated(new Date());
+    } catch (error) {
+      setStatsError(
+        error instanceof Error
+          ? error.message
+          : "Gagal memuat statistik dashboard.",
+      );
+    } finally {
+      setIsLoadingStats(false);
+    }
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
-      let isMounted = true;
-
-      const loadStats = async () => {
-        setIsLoadingStats(true);
-        setStatsError(null);
-
-        try {
-          const [
-            allExchange,
-            pendingExchange,
-            inboundBatches,
-            inboundTransactions,
-          ] = await Promise.all([
-            postFiltered<{ total?: number; data?: unknown[] }>(
-              exchangeFilteredPath,
-              {
-                page: 1,
-                perPage: 1,
-              },
-            ),
-            postFiltered<{ total?: number; data?: unknown[] }>(
-              exchangeFilteredPath,
-              {
-                status: "PENDING",
-                page: 1,
-                perPage: 1,
-              },
-            ),
-            postFiltered<{ total?: number; data?: unknown[] }>(
-              inboundBatchFilteredPath,
-              {
-                page: 1,
-                perPage: 1,
-              },
-            ),
-            postFiltered<{ total?: number; data?: unknown[] }>(
-              stockTransactionFilteredPath,
-              {
-                type: "IN",
-                page: 1,
-                perPage: 1,
-              },
-            ),
-          ]);
-
-          if (!isMounted) {
-            return;
-          }
-
-          const inboundFromBatch = toTotal(
-            inboundBatches.total,
-            inboundBatches.data?.length ?? 0,
-          );
-          const inboundFromTransactions = toTotal(
-            inboundTransactions.total,
-            inboundTransactions.data?.length ?? 0,
-          );
-
-          setStats({
-            totalExchange: toTotal(
-              allExchange.total,
-              allExchange.data?.length ?? 0,
-            ),
-            requestPending: toTotal(
-              pendingExchange.total,
-              pendingExchange.data?.length ?? 0,
-            ),
-            // Prioritaskan inbound_batches agar angka inbound tetap tampil
-            // walau type di stock_transactions berbeda dari ekspektasi dashboard.
-            barangMasuk: Math.max(inboundFromBatch, inboundFromTransactions),
-          });
-        } catch (error) {
-          if (!isMounted) {
-            return;
-          }
-
-          setStats(DEFAULT_STATS);
-          setStatsError(
-            error instanceof Error
-              ? error.message
-              : "Gagal memuat statistik dashboard.",
-          );
-        } finally {
-          if (isMounted) {
-            setIsLoadingStats(false);
-          }
-        }
-      };
-
       void loadStats();
-
-      return () => {
-        isMounted = false;
-      };
-    }, []),
+    }, [loadStats]),
   );
+
+  const showInitialLoading = isLoadingStats && lastUpdated === null;
+  const showErrorState = !isLoadingStats && statsError && lastUpdated === null;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
@@ -232,301 +212,350 @@ export default function DashboardScreen() {
         style={styles.container}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isLoadingStats}
+            onRefresh={() => void loadStats()}
+            colors={[colors.primary]}
+            tintColor={colors.primary}
+          />
+        }
       >
-        {/* ── Header ───────────────────────────────────────────── */}
         <View style={styles.header}>
           <View style={styles.headerLeft}>
-            <Text style={styles.greeting}>Selamat Datang 👋</Text>
+            <Text style={styles.greeting}>Selamat Datang</Text>
             {user?.fullName ? (
               <Text style={styles.userName}>{user.fullName}</Text>
             ) : null}
-            <Text style={styles.roleBadge}>
-              {(user?.roleName ?? "checker").toUpperCase()}
-            </Text>
-            <Text style={styles.date}>{today}</Text>
+            <View style={styles.headerMetaRow}>
+              <Text style={styles.roleBadge}>
+                {(user?.roleName ?? "checker").toUpperCase()}
+              </Text>
+              <Text style={styles.date} numberOfLines={1}>
+                {today}
+              </Text>
+            </View>
           </View>
-          <View style={styles.avatarWrap}>
-            <Ionicons name="person" size={20} color={C.blue} />
-          </View>
+          <LogoutButton />
         </View>
 
-        {/* ── Stat cards ───────────────────────────────────────── */}
-        <SectionLabel title="Ringkasan Hari Ini" />
-        {isLoadingStats ? (
-          <View style={styles.statsStateRow}>
-            <ActivityIndicator size="small" color={C.blue} />
-            <Text style={styles.statsStateText}>Memuat data statistik...</Text>
+        <SectionLabel
+          title="Ringkasan Hari Ini"
+          meta={
+            lastUpdated
+              ? `Diperbarui ${formatUpdatedAt(lastUpdated)}`
+              : undefined
+          }
+        />
+
+        {showInitialLoading ? (
+          <View style={styles.stateCard}>
+            <ActivityIndicator size="small" color={colors.primary} />
+            <Text style={styles.stateText}>Memuat ringkasan...</Text>
           </View>
         ) : null}
-        {!isLoadingStats && statsError ? (
-          <Text style={styles.statsErrorText}>
-            Statistik gagal dimuat: {statsError}
-          </Text>
-        ) : null}
-        <View style={styles.grid}>
-          <StatCard
-            icon="repeat"
-            accentColor={C.blue}
-            accentBg={C.blueBg}
-            label="Exchange Request"
-            value={stats.totalExchange}
-            onPress={() => navigation.navigate("Exchange")}
-          />
-          <StatCard
-            icon="download-outline"
-            accentColor={C.green}
-            accentBg={C.greenBg}
-            label="Barang Masuk"
-            value={stats.barangMasuk}
-            onPress={() => navigation.navigate("Inbound")}
-          />
-          <StatCard
-            icon="time-outline"
-            accentColor={C.orange}
-            accentBg={C.orangeBg}
-            label="Aktivitas Terbaru"
-            value={stats.requestPending}
-            onPress={() => navigation.navigate("Exchange")}
-          />
-        </View>
 
-        {/* ── Scan banner ──────────────────────────────────────── */}
+        {showErrorState ? (
+          <View style={styles.stateCard}>
+            <Ionicons
+              name="cloud-offline-outline"
+              size={22}
+              color={colors.danger}
+            />
+            <View style={styles.stateTextWrap}>
+              <Text style={styles.stateTitle}>Ringkasan gagal dimuat</Text>
+              <Text style={styles.stateText}>{statsError}</Text>
+            </View>
+            <Pressable
+              onPress={() => void loadStats()}
+              style={({ pressed }) => [
+                styles.retryButton,
+                pressed && styles.retryButtonPressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Coba muat ulang ringkasan"
+            >
+              <Text style={styles.retryButtonText}>Coba lagi</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {!showInitialLoading && !showErrorState ? (
+          <View style={styles.metricsCard}>
+            {statsError ? (
+              <Text style={styles.inlineError}>{statsError}</Text>
+            ) : null}
+            <MetricRow
+              icon="repeat"
+              tone="primary"
+              label="Exchange Request"
+              hint="Total request masuk"
+              value={stats.totalExchange}
+              onPress={() => navigation.navigate("Exchange")}
+            />
+            <View style={styles.metricDivider} />
+            <MetricRow
+              icon="download-outline"
+              tone="success"
+              label="Barang Masuk"
+              hint="Batch inbound diterima"
+              value={stats.barangMasuk}
+              onPress={() => navigation.navigate("Inbound")}
+            />
+            <View style={styles.metricDivider} />
+            <MetricRow
+              icon="time-outline"
+              tone="warning"
+              label="Request Pending"
+              hint="Menunggu diproses"
+              value={stats.requestPending}
+              onPress={() => navigation.navigate("Exchange")}
+            />
+          </View>
+        ) : null}
+
         <ScanBanner onPress={() => navigation.navigate("ScanQR")} />
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-// ─── Scan banner (extracted for clarity) ──────────────────────────────────
 function ScanBanner({ onPress }: { onPress: () => void }) {
-  const [pressed, setPressed] = useState(false);
   return (
     <Pressable
-      style={[styles.scanBanner, pressed && styles.scanBannerPressed]}
+      style={({ pressed }) => [
+        styles.scanBanner,
+        pressed && styles.scanBannerPressed,
+      ]}
       onPress={onPress}
-      onPressIn={() => setPressed(true)}
-      onPressOut={() => setPressed(false)}
+      accessibilityRole="button"
+      accessibilityLabel="Scan QR untuk inbound, exchange, dan cek stok"
     >
       <View style={styles.scanBannerIcon}>
-        <Ionicons name="qr-code-outline" size={28} color="#fff" />
+        <Ionicons name="qr-code-outline" size={26} color="#FFFFFF" />
       </View>
       <View style={styles.scanBannerText}>
         <Text style={styles.scanBannerTitle}>Scan QR Code</Text>
-        <Text style={styles.scanBannerSub}>Inbound · Exchange · Cek Stok</Text>
+        <Text style={styles.scanBannerSub}>
+          Inbound, exchange, dan cek stok
+        </Text>
       </View>
       <Ionicons
         name="chevron-forward"
         size={18}
-        color="rgba(255,255,255,0.7)"
+        color="rgba(255,255,255,0.8)"
       />
     </Pressable>
   );
 }
 
-// ─── Styles ────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: C.bg,
+    backgroundColor: colors.bg,
   },
   container: {
     flex: 1,
   },
   content: {
-    padding: 18,
-    paddingBottom: 40,
-    gap: 14,
+    padding: layout.contentPadding,
+    paddingBottom: spacing.xxl,
+    gap: spacing.md,
   },
 
-  // Header
   header: {
     flexDirection: "row",
     alignItems: "flex-start",
     justifyContent: "space-between",
-    marginBottom: 4,
-    backgroundColor: "white",
-    padding: 20,
-    borderRadius: 14,
+    backgroundColor: colors.surface,
+    padding: spacing.lg,
+    borderRadius: radius.xl,
     borderWidth: 1,
-    borderColor: C.border,
+    borderColor: colors.border,
+    gap: spacing.md,
   },
   headerLeft: {
     flex: 1,
+    gap: 4,
   },
   greeting: {
-    fontSize: 21,
+    fontSize: typography.h1,
     fontWeight: "700",
-    color: C.text,
+    color: colors.text,
     letterSpacing: -0.3,
   },
   userName: {
-    fontSize: 14,
-    color: C.textSub,
-    marginTop: 10,
+    fontSize: typography.body,
+    color: colors.textSub,
+  },
+  headerMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+    marginTop: 4,
   },
   roleBadge: {
-    alignSelf: "flex-start",
-    marginTop: 10,
-    fontSize: 10,
+    fontSize: typography.tiny,
     fontWeight: "700",
-    color: "#1D4ED8",
-    backgroundColor: "#DBEAFE",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
+    color: colors.primaryDark,
+    backgroundColor: colors.primaryBg,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+    overflow: "hidden",
   },
   date: {
-    fontSize: 13,
-    color: C.textSub,
-    marginTop: 10,
+    flexShrink: 1,
+    fontSize: typography.caption,
+    color: colors.textSub,
   },
-  avatarWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: C.blueBg,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-
-  // Section label
-  sectionLabel: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: C.textMuted,
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-
-  // Stat cards
-  grid: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  statsStateRow: {
+  sectionLabelRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    marginBottom: 2,
-  },
-  statsStateText: {
-    fontSize: 12,
-    color: C.textSub,
-  },
-  statsErrorText: {
-    fontSize: 11,
-    color: "#B91C1C",
-    marginBottom: 2,
-  },
-  card: {
-    flex: 1,
-    backgroundColor: C.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: C.border,
-    padding: 12,
-    gap: 6,
-  },
-  cardPressed: {
-    opacity: 0.75,
-  },
-  iconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  cardValue: {
-    fontSize: 28,
-    fontWeight: "700",
-    letterSpacing: -0.5,
+    justifyContent: "space-between",
+    gap: spacing.sm,
     marginTop: 2,
   },
-  cardLabel: {
-    fontSize: 11,
-    color: C.textSub,
-    lineHeight: 15,
+  sectionLabel: {
+    fontSize: typography.tiny,
+    fontWeight: "700",
+    color: colors.textMuted,
+    textTransform: "uppercase",
+    letterSpacing: 0.8,
+  },
+  sectionMeta: {
+    fontSize: typography.tiny,
+    color: colors.textSub,
   },
 
-  // Scan banner
+  stateCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.xl,
+    padding: spacing.lg,
+  },
+  stateTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  stateTitle: {
+    fontSize: typography.label,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  stateText: {
+    flex: 1,
+    fontSize: typography.caption,
+    color: colors.textSub,
+    lineHeight: 18,
+  },
+  retryButton: {
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  retryButtonPressed: {
+    backgroundColor: colors.primaryDark,
+  },
+  retryButtonText: {
+    color: "#FFFFFF",
+    fontSize: typography.caption,
+    fontWeight: "700",
+  },
+
+  metricsCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: "hidden",
+  },
+  inlineError: {
+    fontSize: typography.tiny,
+    color: colors.danger,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+  },
+  metricRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    minHeight: 64,
+  },
+  metricRowPressed: {
+    backgroundColor: colors.surfaceMuted,
+  },
+  metricIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  metricText: {
+    flex: 1,
+    gap: 2,
+  },
+  metricLabel: {
+    fontSize: typography.body,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  metricHint: {
+    fontSize: typography.caption,
+    color: colors.textSub,
+  },
+  metricValue: {
+    fontSize: 24,
+    fontWeight: "800",
+    letterSpacing: -0.5,
+  },
+  metricDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginLeft: spacing.lg + 40 + spacing.md,
+  },
+
   scanBanner: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: C.blue,
-    borderRadius: 16,
-    padding: 16,
-    gap: 14,
+    backgroundColor: colors.primary,
+    borderRadius: radius.xl,
+    padding: spacing.lg,
+    gap: spacing.md,
   },
   scanBannerPressed: {
-    opacity: 0.85,
+    backgroundColor: colors.primaryDark,
   },
   scanBannerIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
+    width: 46,
+    height: 46,
+    borderRadius: radius.md,
     backgroundColor: "rgba(255,255,255,0.18)",
     alignItems: "center",
     justifyContent: "center",
   },
   scanBannerText: {
     flex: 1,
+    gap: 2,
   },
   scanBannerTitle: {
-    fontSize: 15,
+    fontSize: typography.title,
     fontWeight: "700",
     color: "#FFFFFF",
   },
   scanBannerSub: {
-    fontSize: 12,
-    color: "rgba(255,255,255,0.75)",
-    marginTop: 2,
-  },
-
-  // Quick actions
-  quickRow: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  quickAction: {
-    flex: 1,
-    backgroundColor: C.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: C.border,
-    paddingVertical: 14,
-    alignItems: "center",
-    gap: 8,
-  },
-  quickActionPressed: {
-    backgroundColor: C.blueBg,
-    borderColor: C.blue,
-  },
-  quickActionIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: C.blueBg,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  quickActionLabel: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: C.text,
-  },
-
-  // Info strip
-  infoStrip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingVertical: 4,
-  },
-  infoText: {
-    fontSize: 12,
-    color: C.textMuted,
+    fontSize: typography.caption,
+    color: "#F0F5FF",
   },
 });

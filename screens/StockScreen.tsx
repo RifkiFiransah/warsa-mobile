@@ -17,7 +17,16 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import LogoutButton from "../components/LogoutButton";
 import { normalizeScanValue } from "../constants/scanNormalizer";
+import {
+  colors,
+  radius,
+  statusTone,
+  toneStyles,
+  typography,
+} from "../constants/theme";
 import {
   createOpnameDetail,
   fetchItemUnitByQrCode,
@@ -58,6 +67,7 @@ export default function StockScreen() {
   const [selectedSession, setSelectedSession] =
     React.useState<OpnameSession | null>(null);
   const [isLoadingSessions, setIsLoadingSessions] = React.useState(true);
+  const [sessionsError, setSessionsError] = React.useState<string | null>(null);
 
   const [rackCode, setRackCode] = React.useState("");
   const [itemQrCode, setItemQrCode] = React.useState("");
@@ -70,6 +80,7 @@ export default function StockScreen() {
 
   const [history, setHistory] = React.useState<OpnameDetail[]>([]);
   const [isLoadingHistory, setIsLoadingHistory] = React.useState(false);
+  const [historyError, setHistoryError] = React.useState<string | null>(null);
   const [isSaving, setIsSaving] = React.useState(false);
   const lastScannedRef = React.useRef<{ key: string; time: number } | null>(
     null,
@@ -78,33 +89,59 @@ export default function StockScreen() {
 
   const loadOpenSessions = React.useCallback(async () => {
     setIsLoadingSessions(true);
-    const sessions = await fetchOpnameSessions({ status: "OPEN" });
-    setOpenSessions(sessions);
-    setIsLoadingSessions(false);
+    setSessionsError(null);
+    try {
+      const sessions = await fetchOpnameSessions({ status: "OPEN" });
+      setOpenSessions(sessions);
+    } catch (error) {
+      setSessionsError(
+        error instanceof Error
+          ? error.message
+          : "Gagal memuat session opname.",
+      );
+    } finally {
+      setIsLoadingSessions(false);
+    }
   }, []);
 
   React.useEffect(() => {
-    void loadOpenSessions();
+    const timeoutId = setTimeout(() => {
+      void loadOpenSessions();
+    }, 0);
+
+    return () => clearTimeout(timeoutId);
   }, [loadOpenSessions]);
 
   const loadHistory = React.useCallback(async (sessionId: number) => {
     setIsLoadingHistory(true);
-    const result = await fetchOpnameDetailsBySession(sessionId, {
-      page: 1,
-      perPage: 100,
-    });
-
-    setHistory(result.data || []);
-    setIsLoadingHistory(false);
+    setHistoryError(null);
+    try {
+      const result = await fetchOpnameDetailsBySession(sessionId, {
+        page: 1,
+        perPage: 100,
+      });
+      setHistory(result.data || []);
+    } catch (error) {
+      setHistoryError(
+        error instanceof Error
+          ? error.message
+          : "Gagal memuat history opname.",
+      );
+    } finally {
+      setIsLoadingHistory(false);
+    }
   }, []);
 
   React.useEffect(() => {
     if (!selectedSession) {
-      setHistory([]);
       return;
     }
 
-    void loadHistory(selectedSession.id);
+    const timeoutId = setTimeout(() => {
+      void loadHistory(selectedSession.id);
+    }, 0);
+
+    return () => clearTimeout(timeoutId);
   }, [loadHistory, selectedSession]);
 
   const ensureCameraPermission = async () => {
@@ -315,72 +352,164 @@ export default function StockScreen() {
 
   if (!selectedSession) {
     return (
-      <ScrollView
-        style={styles.screen}
-        contentContainerStyle={styles.contentContainer}
-      >
-        <Text style={styles.headerTitle}>Pilih Opname Session OPEN</Text>
-        <Text style={styles.headerSubtitle}>
-          Session harus dipilih dulu sebelum input opname detail checker.
-        </Text>
-
-        <View style={styles.sectionCard}>
-          <View style={styles.sectionTitleRow}>
-            <Text style={styles.sectionTitle}>Opname Session OPEN</Text>
-            <TouchableOpacity
-              style={styles.refreshChip}
-              onPress={() => void loadOpenSessions()}
-            >
-              <MaterialIcons name="refresh" size={16} color="#2563EB" />
-              <Text style={styles.refreshChipText}>Refresh</Text>
-            </TouchableOpacity>
+      <SafeAreaView style={styles.safeArea} edges={["top"]}>
+        <ScrollView
+          style={styles.screen}
+          contentContainerStyle={styles.contentContainer}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.screenHeader}>
+            <View style={styles.screenHeaderText}>
+              <Text style={styles.headerTitle}>Stock Opname</Text>
+              <Text style={styles.headerSubtitle}>
+                Pilih session OPEN sebelum input opname detail.
+              </Text>
+            </View>
+            <View style={styles.headerActions}>
+              <View style={styles.countBadge}>
+                <Text style={styles.countBadgeText}>
+                  {openSessions.length}
+                </Text>
+              </View>
+              <LogoutButton />
+            </View>
           </View>
 
-          {isLoadingSessions ? (
-            <ActivityIndicator size="small" color="#2563EB" />
-          ) : openSessions.length === 0 ? (
-            <Text style={styles.emptyText}>
-              Tidak ada opname session dengan status OPEN.
-            </Text>
-          ) : (
-            openSessions.map((session) => (
+          <View style={styles.sectionCard}>
+            <View style={styles.sectionTitleRow}>
+              <Text style={styles.sectionTitle}>Opname Session OPEN</Text>
               <TouchableOpacity
-                key={session.id}
-                style={styles.sessionCard}
-                onPress={() => {
-                  setSelectedSession(session);
-                  setRackCode("");
-                  setResolvedRack(null);
-                  resetDetailForm();
-                }}
+                style={styles.refreshChip}
+                onPress={() => void loadOpenSessions()}
+                accessibilityRole="button"
+                accessibilityLabel="Muat ulang session opname"
               >
-                <View style={styles.sessionCardContent}>
-                  <Text style={styles.sessionCardTitle}>{session.title}</Text>
-                  <Text style={styles.sessionCardMeta}>
-                    Status: {session.status}
-                  </Text>
-                  {session.created_at ? (
-                    <Text style={styles.sessionCardMeta}>
-                      Dibuat: {formatDateTime(session.created_at)}
-                    </Text>
-                  ) : null}
-                </View>
-                <MaterialIcons name="chevron-right" size={24} color="#6B7280" />
+                <MaterialIcons name="refresh" size={16} color={colors.primary} />
+                <Text style={styles.refreshChipText}>Refresh</Text>
               </TouchableOpacity>
-            ))
-          )}
-        </View>
-      </ScrollView>
+            </View>
+
+            {isLoadingSessions ? (
+              <View style={styles.loadingRow}>
+                <ActivityIndicator size="small" color={colors.primary} />
+                <Text style={styles.loadingText}>Memuat session opname...</Text>
+              </View>
+            ) : null}
+
+            {!isLoadingSessions && sessionsError ? (
+              <View style={styles.errorBanner}>
+                <MaterialIcons
+                  name="error-outline"
+                  size={20}
+                  color={colors.danger}
+                />
+                <Text style={styles.errorBannerText}>{sessionsError}</Text>
+                <TouchableOpacity
+                  style={styles.errorBannerAction}
+                  onPress={() => void loadOpenSessions()}
+                  accessibilityRole="button"
+                  accessibilityLabel="Coba muat ulang session opname"
+                >
+                  <Text style={styles.errorBannerActionText}>Coba lagi</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+
+            {!isLoadingSessions && !sessionsError && openSessions.length === 0 ? (
+              <View style={styles.emptyState}>
+                <MaterialIcons
+                  name="inventory"
+                  size={30}
+                  color={colors.textMuted}
+                />
+                <Text style={styles.emptyTitle}>Belum ada session OPEN</Text>
+                <Text style={styles.emptyText}>
+                  Session opname yang dibuka admin akan muncul di sini.
+                </Text>
+                <TouchableOpacity
+                  style={styles.emptyAction}
+                  onPress={() => void loadOpenSessions()}
+                  accessibilityRole="button"
+                  accessibilityLabel="Muat ulang session opname"
+                >
+                  <Text style={styles.emptyActionText}>Muat ulang</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+
+            {!isLoadingSessions && !sessionsError
+              ? openSessions.map((session) => {
+                const palette = toneStyles[statusTone(session.status)];
+
+                return (
+                  <TouchableOpacity
+                    key={session.id}
+                    style={styles.sessionCard}
+                    onPress={() => {
+                      setSelectedSession(session);
+                      setHistory([]);
+                      setHistoryError(null);
+                      setRackCode("");
+                      setResolvedRack(null);
+                      resetDetailForm();
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Session ${session.title}, status ${session.status}`}
+                  >
+                    <View style={styles.sessionCardContent}>
+                      <Text style={styles.sessionCardTitle}>
+                        {session.title}
+                      </Text>
+                      <View style={styles.sessionMetaRow}>
+                        <View
+                          style={[
+                            styles.statusPill,
+                            {
+                              backgroundColor: palette.bg,
+                              borderColor: palette.border,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.statusPillText,
+                              { color: palette.fg },
+                            ]}
+                          >
+                            {session.status}
+                          </Text>
+                        </View>
+                        {session.created_at ? (
+                          <Text style={styles.sessionCardMeta}>
+                            {formatDateTime(session.created_at)}
+                          </Text>
+                        ) : null}
+                      </View>
+                    </View>
+                    <MaterialIcons
+                      name="chevron-right"
+                      size={24}
+                      color={colors.textMuted}
+                    />
+                  </TouchableOpacity>
+                );
+              })
+              : null}
+          </View>
+        </ScrollView>
+      </SafeAreaView>
     );
   }
 
   return (
     <>
-      <ScrollView
-        style={styles.screen}
-        contentContainerStyle={styles.contentContainer}
-      >
-        <View style={styles.sessionBar}>
+      <SafeAreaView style={styles.safeArea} edges={["top"]}>
+        <ScrollView
+          style={styles.screen}
+          contentContainerStyle={styles.contentContainer}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.sessionBar}>
           <View style={styles.sessionInfo}>
             <Text style={styles.sessionLabel}>Session Aktif</Text>
             <Text style={styles.sessionTitle}>{selectedSession.title}</Text>
@@ -390,7 +519,11 @@ export default function StockScreen() {
           </View>
           <TouchableOpacity
             style={styles.changeSessionButton}
-            onPress={() => setSelectedSession(null)}
+            onPress={() => {
+              setSelectedSession(null);
+              setHistory([]);
+              setHistoryError(null);
+            }}
           >
             <MaterialIcons name="arrow-back" size={18} color="#2563EB" />
             <Text style={styles.changeSessionButtonText}>Kembali</Text>
@@ -425,7 +558,7 @@ export default function StockScreen() {
             <TextInput
               style={styles.textInput}
               placeholder="QR Rak"
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={colors.textMuted}
               autoCapitalize="characters"
               readOnly={true}
               value={rackCode}
@@ -455,7 +588,7 @@ export default function StockScreen() {
             <TextInput
               style={styles.textInput}
               placeholder="QR Barang"
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={colors.textMuted}
               readOnly={true}
               autoCapitalize="characters"
               value={itemQrCode}
@@ -525,7 +658,7 @@ export default function StockScreen() {
           <TextInput
             style={styles.textInput}
             placeholder="Input stok fisik"
-            placeholderTextColor="#94A3B8"
+            placeholderTextColor={colors.textMuted}
             keyboardType="numeric"
             value={physicalQtyInput}
             onChangeText={setPhysicalQtyInput}
@@ -565,6 +698,23 @@ export default function StockScreen() {
 
           {isLoadingHistory ? (
             <ActivityIndicator size="small" color="#2563EB" />
+          ) : historyError ? (
+            <View style={styles.errorBanner}>
+              <MaterialIcons
+                name="error-outline"
+                size={20}
+                color={colors.danger}
+              />
+              <Text style={styles.errorBannerText}>{historyError}</Text>
+              <TouchableOpacity
+                style={styles.errorBannerAction}
+                onPress={() => void loadHistory(selectedSession.id)}
+                accessibilityRole="button"
+                accessibilityLabel="Coba muat ulang history opname"
+              >
+                <Text style={styles.errorBannerActionText}>Coba lagi</Text>
+              </TouchableOpacity>
+            </View>
           ) : history.length === 0 ? (
             <Text style={styles.emptyText}>
               Belum ada history opname detail.
@@ -573,7 +723,8 @@ export default function StockScreen() {
             history.map(renderHistoryCard)
           )}
         </View>
-      </ScrollView>
+        </ScrollView>
+      </SafeAreaView>
 
       <Modal
         visible={isScannerOpen}
@@ -642,36 +793,72 @@ export default function StockScreen() {
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: colors.bg,
+  },
   screen: {
     flex: 1,
-    backgroundColor: "#F1F3F6",
+    backgroundColor: colors.bg,
   },
   contentContainer: {
     padding: 16,
     paddingBottom: 28,
     gap: 14,
   },
-  headerTitle: {
-    fontSize: 20,
+  screenHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  screenHeaderText: {
+    flex: 1,
+    gap: 2,
+  },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  countBadge: {
+    minWidth: 34,
+    height: 34,
+    paddingHorizontal: 10,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primaryBg,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  countBadgeText: {
+    fontSize: typography.label,
     fontWeight: "700",
-    color: "#111827",
+    color: colors.primaryDark,
+  },
+  headerTitle: {
+    fontSize: typography.h1,
+    fontWeight: "700",
+    color: colors.text,
+    letterSpacing: -0.3,
   },
   headerSubtitle: {
-    fontSize: 13,
-    color: "#6B7280",
+    fontSize: typography.caption,
+    color: colors.textSub,
   },
   sectionCard: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: "#E4E7ED",
-    borderRadius: 14,
+    borderColor: colors.border,
+    borderRadius: radius.xl,
     padding: 14,
     gap: 12,
   },
   sectionTitle: {
-    fontSize: 15,
+    fontSize: typography.title,
     fontWeight: "700",
-    color: "#111827",
+    color: colors.text,
   },
   sectionTitleRow: {
     flexDirection: "row",
@@ -682,13 +869,15 @@ const styles = StyleSheet.create({
   refreshChip: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 4,
+    minHeight: 44,
     borderWidth: 1,
-    borderColor: "#BFDBFE",
-    backgroundColor: "#EFF6FF",
-    borderRadius: 999,
+    borderColor: colors.primaryBorder,
+    backgroundColor: colors.primaryBg,
+    borderRadius: radius.pill,
     paddingVertical: 6,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
   },
   refreshChipText: {
     color: "#2563EB",
@@ -702,33 +891,116 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 10,
   },
+  loadingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  loadingText: {
+    fontSize: typography.caption,
+    color: colors.textSub,
+  },
+  errorBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    padding: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.danger,
+    backgroundColor: "#FEF2F2",
+  },
+  errorBannerText: {
+    flex: 1,
+    fontSize: typography.caption,
+    color: colors.danger,
+  },
+  errorBannerAction: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.danger,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  errorBannerActionText: {
+    fontSize: typography.caption,
+    fontWeight: "700",
+    color: colors.danger,
+  },
   sessionCard: {
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#E4E7ED",
-    borderRadius: 12,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
     padding: 12,
-    backgroundColor: "#FFFFFF",
-    marginBottom: 8,
+    backgroundColor: colors.surface,
     gap: 10,
   },
   sessionCardContent: {
     flex: 1,
-    gap: 2,
+    gap: 6,
   },
   sessionCardTitle: {
-    fontSize: 14,
+    fontSize: typography.body,
     fontWeight: "700",
-    color: "#111827",
+    color: colors.text,
+  },
+  sessionMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 8,
   },
   sessionCardMeta: {
-    fontSize: 12,
-    color: "#6B7280",
+    fontSize: typography.caption,
+    color: colors.textSub,
+  },
+  statusPill: {
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  statusPillText: {
+    fontSize: typography.tiny,
+    fontWeight: "700",
+    letterSpacing: 0.3,
+  },
+  emptyState: {
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 20,
+    paddingHorizontal: 12,
+  },
+  emptyTitle: {
+    fontSize: typography.body,
+    fontWeight: "700",
+    color: colors.text,
   },
   emptyText: {
-    fontSize: 12,
-    color: "#9CA3AF",
+    fontSize: typography.caption,
+    color: colors.textSub,
+    textAlign: "center",
+    lineHeight: 18,
+  },
+  emptyAction: {
+    marginTop: 6,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: radius.md,
+    backgroundColor: colors.primaryBg,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyActionText: {
+    fontSize: typography.caption,
+    fontWeight: "700",
+    color: colors.primaryDark,
   },
   sessionBar: {
     flexDirection: "row",
@@ -763,13 +1035,15 @@ const styles = StyleSheet.create({
   changeSessionButton: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 4,
+    minHeight: 44,
     borderWidth: 1,
-    borderColor: "#BFDBFE",
-    borderRadius: 8,
-    paddingHorizontal: 10,
+    borderColor: colors.primaryBorder,
+    borderRadius: radius.md,
+    paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.surface,
   },
   changeSessionButtonText: {
     fontSize: 12,
@@ -786,8 +1060,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: "#2563EB",
-    borderRadius: 10,
+    minHeight: 44,
+    backgroundColor: colors.primary,
+    borderRadius: radius.md,
     paddingVertical: 12,
   },
   scanButtonText: {
@@ -801,10 +1076,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
+    minHeight: 44,
     borderWidth: 1,
-    borderColor: "#BFDBFE",
-    backgroundColor: "#EFF6FF",
-    borderRadius: 10,
+    borderColor: colors.primaryBorder,
+    backgroundColor: colors.primaryBg,
+    borderRadius: radius.md,
     paddingVertical: 12,
   },
   scanButtonSecondaryText: {
@@ -867,8 +1143,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    borderRadius: 10,
-    backgroundColor: "#16A34A",
+    minHeight: 44,
+    borderRadius: radius.md,
+    backgroundColor: colors.success,
     paddingVertical: 12,
   },
   saveButtonText: {
@@ -920,7 +1197,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   cameraOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     justifyContent: "center",
     alignItems: "center",
     paddingHorizontal: 20,

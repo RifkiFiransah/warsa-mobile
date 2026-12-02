@@ -12,7 +12,16 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import LogoutButton from "../components/LogoutButton";
 import { normalizeScanValue } from "../constants/scanNormalizer";
+import {
+  colors,
+  radius,
+  statusTone,
+  toneStyles,
+  typography,
+} from "../constants/theme";
 import {
   completeExchangeRequest,
   fetchExchangeRequestTransactions,
@@ -41,6 +50,7 @@ export default function ExchangeScreen() {
   const [selectedTransaction, setSelectedTransaction] =
     useState<ExchangeRequestTransaction | null>(null);
   const [isLoadingRequests, setIsLoadingRequests] = useState(true);
+  const [requestsError, setRequestsError] = useState<string | null>(null);
   const [isLoadingTransactions, setIsLoadingTransactions] = useState(false);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [isPhotoCameraOpen, setIsPhotoCameraOpen] = useState(false);
@@ -86,6 +96,7 @@ export default function ExchangeScreen() {
 
   const loadRequests = useCallback(async (): Promise<ExchangeRequest[]> => {
     setIsLoadingRequests(true);
+    setRequestsError(null);
 
     try {
       const nextRequests = await fetchExchangeRequests({
@@ -94,11 +105,11 @@ export default function ExchangeScreen() {
       setRequests(nextRequests);
       return nextRequests;
     } catch (error) {
-      const message =
+      setRequestsError(
         error instanceof Error
           ? error.message
-          : "Gagal memuat request exchange.";
-      Alert.alert("Refresh gagal", message);
+          : "Gagal memuat request exchange.",
+      );
       return [];
     } finally {
       setIsLoadingRequests(false);
@@ -106,7 +117,11 @@ export default function ExchangeScreen() {
   }, []);
 
   React.useEffect(() => {
-    void loadRequests();
+    const timeoutId = setTimeout(() => {
+      void loadRequests();
+    }, 0);
+
+    return () => clearTimeout(timeoutId);
   }, [loadRequests]);
 
   const loadRequestTransactions = useCallback(async (requestId: string) => {
@@ -515,26 +530,53 @@ export default function ExchangeScreen() {
 
   const renderRequestCard = ({ item }: { item: ExchangeRequest }) => {
     const statusLabel = getStatusLabel(item.status as ExchangeRequestStatus);
+    const palette = toneStyles[statusTone(item.status)];
 
     return (
       <TouchableOpacity
         style={styles.batchCard}
         activeOpacity={0.85}
         onPress={() => handleOpenDetail(item)}
+        accessibilityRole="button"
+        accessibilityLabel={`Request ${item.reqNumber || item.id}, status ${statusLabel}`}
       >
         <View style={styles.batchTopRow}>
-          <Text style={styles.batchId}>
+          <Text style={styles.batchId} numberOfLines={1}>
             {item.reqNumber || `ID ${item.id}`}
           </Text>
-          <View style={styles.statusPill}>
-            <Text style={styles.statusPillText}>{statusLabel}</Text>
+          <View
+            style={[
+              styles.statusPill,
+              { backgroundColor: palette.bg, borderColor: palette.border },
+            ]}
+          >
+            <Text style={[styles.statusPillText, { color: palette.fg }]}>
+              {statusLabel}
+            </Text>
           </View>
         </View>
-        <Text style={styles.batchMeta}>Requester: {item.requesterName}</Text>
-        <Text style={styles.batchMeta}>Vehicle ID: {item.vehicleId}</Text>
-        <Text style={styles.batchMeta}>
-          Dibuat: {new Date(item.requestedAt).toLocaleString("id-ID")}
-        </Text>
+        <View style={styles.batchMetaRow}>
+          <MaterialIcons name="person-outline" size={15} color={colors.textMuted} />
+          <Text style={styles.batchMeta} numberOfLines={1}>
+            Requester: {item.requesterName || "-"}
+          </Text>
+        </View>
+        <View style={styles.batchMetaRow}>
+          <MaterialIcons name="directions-car" size={15} color={colors.textMuted} />
+          <Text style={styles.batchMeta} numberOfLines={1}>
+            Vehicle: {item.vehicleId || "-"}
+          </Text>
+        </View>
+        <View style={styles.batchMetaRow}>
+          <MaterialIcons name="schedule" size={15} color={colors.textMuted} />
+          <Text style={styles.batchMeta}>
+            {new Date(item.requestedAt).toLocaleString("id-ID")}
+          </Text>
+        </View>
+        <View style={styles.batchOpenRow}>
+          <Text style={styles.batchOpenText}>Buka request</Text>
+          <MaterialIcons name="chevron-right" size={20} color={colors.primary} />
+        </View>
       </TouchableOpacity>
     );
   };
@@ -567,19 +609,23 @@ export default function ExchangeScreen() {
 
   if (view === "transaction-detail") {
     return (
-      <ScrollView
-        style={styles.screen}
-        contentContainerStyle={styles.contentContainer}
-      >
-        <View style={styles.headerRow}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={handleBackToTransactions}
-          >
-            <MaterialIcons name="arrow-back" size={20} color="#111827" />
-            <Text style={styles.backButtonText}>Kembali</Text>
-          </TouchableOpacity>
-        </View>
+      <SafeAreaView style={styles.safeArea} edges={["top"]}>
+        <ScrollView
+          style={styles.screen}
+          contentContainerStyle={styles.contentContainer}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.headerRow}>
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={handleBackToTransactions}
+              accessibilityRole="button"
+              accessibilityLabel="Kembali ke daftar transaksi"
+            >
+              <MaterialIcons name="arrow-back" size={20} color={colors.text} />
+              <Text style={styles.backButtonText}>Kembali</Text>
+            </TouchableOpacity>
+          </View>
 
         <Text style={styles.headerTitle}>Detail Stock Transaction</Text>
         <Text style={styles.headerSubtitle}>
@@ -914,25 +960,30 @@ export default function ExchangeScreen() {
             </TouchableOpacity>
           </View>
         ) : null}
-      </ScrollView>
+        </ScrollView>
+      </SafeAreaView>
     );
   }
 
   if (view === "detail") {
     return (
-      <ScrollView
-        style={styles.screen}
-        contentContainerStyle={styles.contentContainer}
-      >
-        <View style={styles.headerRow}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={handleBackToList}
-          >
-            <MaterialIcons name="arrow-back" size={20} color="#111827" />
-            <Text style={styles.backButtonText}>Kembali</Text>
-          </TouchableOpacity>
-        </View>
+      <SafeAreaView style={styles.safeArea} edges={["top"]}>
+        <ScrollView
+          style={styles.screen}
+          contentContainerStyle={styles.contentContainer}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.headerRow}>
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={handleBackToList}
+              accessibilityRole="button"
+              accessibilityLabel="Kembali ke daftar request"
+            >
+              <MaterialIcons name="arrow-back" size={20} color={colors.text} />
+              <Text style={styles.backButtonText}>Kembali</Text>
+            </TouchableOpacity>
+          </View>
 
         <Text style={styles.headerTitle}>Detail Exchange Request</Text>
         <Text style={styles.headerSubtitle}>
@@ -1022,66 +1073,154 @@ export default function ExchangeScreen() {
             )}
           </TouchableOpacity>
         </View>
-      </ScrollView>
+        </ScrollView>
+      </SafeAreaView>
     );
   }
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.contentContainer}
-    >
-      <Text style={styles.headerTitle}>Exchange</Text>
-      <Text style={styles.headerSubtitle}>
-        Daftar request exchange status IN_PROGRESS
-      </Text>
-
-      <View style={styles.sectionCard}>
-        <View style={styles.sectionTitleRow}>
-          <Text style={styles.sectionTitle}>List Exchange Request</Text>
-          <TouchableOpacity
-            style={styles.refreshChip}
-            onPress={() => void loadRequests()}
-          >
-            <MaterialIcons name="refresh" size={16} color="#2563EB" />
-            <Text style={styles.refreshChipText}>Refresh</Text>
-          </TouchableOpacity>
+    <SafeAreaView style={styles.safeArea} edges={["top"]}>
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={styles.contentContainer}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.screenHeader}>
+          <View style={styles.screenHeaderText}>
+            <Text style={styles.headerTitle}>Exchange</Text>
+            <Text style={styles.headerSubtitle}>
+              Request exchange dengan status IN_PROGRESS
+            </Text>
+          </View>
+          <View style={styles.headerActions}>
+            <View style={styles.countBadge}>
+              <Text style={styles.countBadgeText}>{requests.length}</Text>
+            </View>
+            <LogoutButton />
+          </View>
         </View>
 
-        {isLoadingRequests ? (
-          <View style={styles.loadingRow}>
-            <ActivityIndicator color="#2563EB" />
-            <Text style={styles.loadingText}>Memuat request exchange...</Text>
+        <View style={styles.sectionCard}>
+          <View style={styles.sectionTitleRow}>
+            <Text style={styles.sectionTitle}>List Exchange Request</Text>
+            <TouchableOpacity
+              style={styles.refreshChip}
+              onPress={() => void loadRequests()}
+              accessibilityRole="button"
+              accessibilityLabel="Muat ulang daftar request exchange"
+            >
+              <MaterialIcons name="refresh" size={16} color={colors.primary} />
+              <Text style={styles.refreshChipText}>Refresh</Text>
+            </TouchableOpacity>
           </View>
-        ) : null}
 
-        {!isLoadingRequests && requests.length === 0 ? (
-          <Text style={styles.emptyText}>
-            Belum ada request exchange dengan status IN_PROGRESS.
-          </Text>
-        ) : null}
+          {isLoadingRequests ? (
+            <View style={styles.loadingRow}>
+              <ActivityIndicator color={colors.primary} />
+              <Text style={styles.loadingText}>
+                Memuat request exchange...
+              </Text>
+            </View>
+          ) : null}
 
-        <FlatList
-          data={requests}
-          keyExtractor={(item) => item.id}
-          renderItem={renderRequestCard}
-          scrollEnabled={false}
-          contentContainerStyle={styles.batchList}
-        />
-      </View>
-    </ScrollView>
+          {!isLoadingRequests && requestsError ? (
+            <View style={styles.errorBanner}>
+              <MaterialIcons
+                name="error-outline"
+                size={20}
+                color={colors.danger}
+              />
+              <Text style={styles.errorBannerText}>{requestsError}</Text>
+              <TouchableOpacity
+                style={styles.errorBannerAction}
+                onPress={() => void loadRequests()}
+                accessibilityRole="button"
+                accessibilityLabel="Coba muat ulang request exchange"
+              >
+                <Text style={styles.errorBannerActionText}>Coba lagi</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+
+          {!isLoadingRequests && !requestsError && requests.length === 0 ? (
+            <View style={styles.emptyState}>
+              <MaterialIcons
+                name="swap-horiz"
+                size={30}
+                color={colors.textMuted}
+              />
+              <Text style={styles.emptyTitle}>Belum ada request exchange</Text>
+              <Text style={styles.emptyText}>
+                Request berstatus IN_PROGRESS akan muncul di sini.
+              </Text>
+              <TouchableOpacity
+                style={styles.emptyAction}
+                onPress={() => void loadRequests()}
+                accessibilityRole="button"
+                accessibilityLabel="Muat ulang daftar request exchange"
+              >
+                <Text style={styles.emptyActionText}>Muat ulang</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+
+          <FlatList
+            data={requests}
+            keyExtractor={(item) => item.id}
+            renderItem={renderRequestCard}
+            scrollEnabled={false}
+            contentContainerStyle={styles.batchList}
+          />
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: colors.bg,
+  },
   screen: {
     flex: 1,
-    backgroundColor: "#F1F3F6",
+    backgroundColor: colors.bg,
   },
   contentContainer: {
     padding: 18,
     gap: 14,
     paddingBottom: 28,
+  },
+  screenHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  screenHeaderText: {
+    flex: 1,
+    gap: 2,
+  },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  countBadge: {
+    minWidth: 34,
+    height: 34,
+    paddingHorizontal: 10,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primaryBg,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  countBadgeText: {
+    fontSize: typography.label,
+    fontWeight: "700",
+    color: colors.primaryDark,
   },
   headerRow: {
     flexDirection: "row",
@@ -1091,41 +1230,42 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    paddingHorizontal: 10,
+    minHeight: 44,
+    paddingHorizontal: 12,
     paddingVertical: 8,
     borderWidth: 1,
-    borderColor: "#E4E7ED",
-    borderRadius: 10,
-    backgroundColor: "#FFFFFF",
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
   },
   backButtonText: {
-    fontSize: 13,
-    color: "#111827",
+    fontSize: typography.caption,
+    color: colors.text,
     fontWeight: "600",
   },
   headerTitle: {
-    fontSize: 21,
+    fontSize: typography.h1,
     fontWeight: "700",
-    color: "#111827",
+    color: colors.text,
     letterSpacing: -0.3,
   },
   headerSubtitle: {
-    fontSize: 13,
-    color: "#6B7280",
+    fontSize: typography.caption,
+    color: colors.textSub,
     marginTop: 2,
   },
   sectionCard: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: "#E4E7ED",
-    borderRadius: 14,
+    borderColor: colors.border,
+    borderRadius: radius.xl,
     padding: 14,
     gap: 12,
   },
   sectionTitle: {
-    fontSize: 15,
+    fontSize: typography.title,
     fontWeight: "700",
-    color: "#111827",
+    color: colors.text,
   },
   sectionTitleRow: {
     flexDirection: "row",
@@ -1136,13 +1276,15 @@ const styles = StyleSheet.create({
   refreshChip: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 4,
+    minHeight: 44,
     borderWidth: 1,
-    borderColor: "#BFDBFE",
-    backgroundColor: "#EFF6FF",
-    borderRadius: 999,
+    borderColor: colors.primaryBorder,
+    backgroundColor: colors.primaryBg,
+    borderRadius: radius.pill,
     paddingVertical: 6,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
   },
   refreshChipText: {
     color: "#2563EB",
@@ -1158,47 +1300,123 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: "#6B7280",
   },
+  errorBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    padding: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.danger,
+    backgroundColor: "#FEF2F2",
+  },
+  errorBannerText: {
+    flex: 1,
+    fontSize: typography.caption,
+    color: colors.danger,
+  },
+  errorBannerAction: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.danger,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  errorBannerActionText: {
+    fontSize: typography.caption,
+    fontWeight: "700",
+    color: colors.danger,
+  },
+  emptyState: {
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 20,
+    paddingHorizontal: 12,
+  },
+  emptyTitle: {
+    fontSize: typography.body,
+    fontWeight: "700",
+    color: colors.text,
+  },
   emptyText: {
-    fontSize: 12,
-    color: "#9CA3AF",
+    fontSize: typography.caption,
+    color: colors.textSub,
+    textAlign: "center",
+    lineHeight: 18,
+  },
+  emptyAction: {
+    marginTop: 6,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: radius.md,
+    backgroundColor: colors.primaryBg,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyActionText: {
+    fontSize: typography.caption,
+    fontWeight: "700",
+    color: colors.primaryDark,
   },
   batchList: {
     gap: 10,
   },
   batchCard: {
     borderWidth: 1,
-    borderColor: "#E4E7ED",
-    borderRadius: 12,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
     padding: 12,
-    gap: 4,
-    backgroundColor: "#FFFFFF",
+    gap: 8,
+    backgroundColor: colors.surface,
   },
   batchTopRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
   },
   statusPill: {
-    backgroundColor: "#EEF2FF",
     borderWidth: 1,
-    borderColor: "#C7D2FE",
-    borderRadius: 999,
+    borderRadius: radius.pill,
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 3,
   },
   statusPillText: {
-    color: "#4338CA",
-    fontSize: 11,
+    fontSize: typography.tiny,
     fontWeight: "700",
+    letterSpacing: 0.3,
   },
   batchId: {
-    fontSize: 14,
+    flex: 1,
+    fontSize: typography.body,
     fontWeight: "700",
-    color: "#111827",
+    color: colors.text,
+  },
+  batchMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
   batchMeta: {
-    fontSize: 12,
-    color: "#6B7280",
+    flex: 1,
+    fontSize: typography.caption,
+    color: colors.textSub,
+  },
+  batchOpenRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 2,
+    marginTop: 2,
+  },
+  batchOpenText: {
+    fontSize: typography.caption,
+    fontWeight: "700",
+    color: colors.primary,
   },
   txCard: {
     borderWidth: 1,
@@ -1231,8 +1449,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    backgroundColor: "#2563EB",
-    borderRadius: 10,
+    minHeight: 44,
+    backgroundColor: colors.primary,
+    borderRadius: radius.md,
     paddingVertical: 11,
     paddingHorizontal: 12,
   },
@@ -1241,8 +1460,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    backgroundColor: "#16A34A",
-    borderRadius: 10,
+    minHeight: 44,
+    backgroundColor: colors.success,
+    borderRadius: radius.md,
     paddingVertical: 11,
     paddingHorizontal: 12,
   },
@@ -1251,8 +1471,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    backgroundColor: "#16A34A",
-    borderRadius: 10,
+    minHeight: 44,
+    backgroundColor: colors.success,
+    borderRadius: radius.md,
     paddingVertical: 11,
     paddingHorizontal: 12,
   },
@@ -1276,7 +1497,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scannerOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
@@ -1299,15 +1520,15 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   closeScanButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#FFFFFF",
   },
   validText: {
-    color: "#16A34A",
+    color: colors.success,
     fontWeight: "700",
   },
   invalidText: {
@@ -1328,12 +1549,12 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   capturePhotoButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#2563EB",
+    backgroundColor: colors.primary,
   },
   confirmRow: {
     flexDirection: "row",

@@ -132,7 +132,11 @@ export default function AdminExchangeMonitoringScreen() {
   );
 
   React.useEffect(() => {
-    void loadEvidence(selectedRequestId);
+    const timeoutId = setTimeout(() => {
+      void loadEvidence(selectedRequestId);
+    }, 0);
+
+    return () => clearTimeout(timeoutId);
   }, [loadEvidence, selectedRequestId]);
 
   const handleApproval = async (action: "approve" | "reject") => {

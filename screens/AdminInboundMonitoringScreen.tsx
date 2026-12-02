@@ -79,7 +79,11 @@ export default function AdminInboundMonitoringScreen() {
   );
 
   React.useEffect(() => {
-    void loadDetail(selectedBatchId);
+    const timeoutId = setTimeout(() => {
+      void loadDetail(selectedBatchId);
+    }, 0);
+
+    return () => clearTimeout(timeoutId);
   }, [loadDetail, selectedBatchId]);
 
   return (

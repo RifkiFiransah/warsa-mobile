@@ -167,41 +167,49 @@ export default function AdminDashboardScreen() {
 
   useEffect(() => {
     const itemId = selectedFlow?.itemId?.trim();
-    if (!itemId) {
-      setItemUnitTransactions([]);
-      setIsItemUnitLoading(false);
-      setItemUnitError("");
-      return;
-    }
-
     let isMounted = true;
-    setIsItemUnitLoading(true);
-    setItemUnitError("");
-    setItemUnitTransactions([]);
 
-    void fetchAdminItemUnitTransactionsByItem(itemId)
-      .then((rows) => {
-        if (!isMounted) {
-          return;
-        }
-        setItemUnitTransactions(rows);
-      })
-      .catch((err) => {
-        if (!isMounted) {
-          return;
-        }
-        setItemUnitError(
-          err instanceof Error ? err.message : "Gagal memuat daftar item unit.",
-        );
-      })
-      .finally(() => {
-        if (isMounted) {
-          setIsItemUnitLoading(false);
-        }
-      });
+    const timeoutId = setTimeout(() => {
+      if (!isMounted) {
+        return;
+      }
+
+      if (!itemId) {
+        setItemUnitTransactions([]);
+        setIsItemUnitLoading(false);
+        setItemUnitError("");
+        return;
+      }
+
+      setIsItemUnitLoading(true);
+      setItemUnitError("");
+      setItemUnitTransactions([]);
+
+      void fetchAdminItemUnitTransactionsByItem(itemId)
+        .then((rows) => {
+          if (!isMounted) {
+            return;
+          }
+          setItemUnitTransactions(rows);
+        })
+        .catch((err) => {
+          if (!isMounted) {
+            return;
+          }
+          setItemUnitError(
+            err instanceof Error ? err.message : "Gagal memuat daftar item unit.",
+          );
+        })
+        .finally(() => {
+          if (isMounted) {
+            setIsItemUnitLoading(false);
+          }
+        });
+    }, 0);
 
     return () => {
       isMounted = false;
+      clearTimeout(timeoutId);
     };
   }, [selectedFlow?.itemId]);
 

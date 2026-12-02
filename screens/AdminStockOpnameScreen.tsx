@@ -84,7 +84,11 @@ export default function AdminStockOpnameScreen() {
   );
 
   React.useEffect(() => {
-    void loadDetails(selectedSessionId);
+    const timeoutId = setTimeout(() => {
+      void loadDetails(selectedSessionId);
+    }, 0);
+
+    return () => clearTimeout(timeoutId);
   }, [loadDetails, selectedSessionId]);
 
   const handleApprove = async (detail: AdminOpnameDiscrepancyDetail) => {

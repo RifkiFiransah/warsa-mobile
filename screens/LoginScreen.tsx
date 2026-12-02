@@ -13,20 +13,32 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  colors,
+  layout,
+  radius,
+  spacing,
+  typography,
+} from "../constants/theme";
 import { useAuth } from "../hooks/useAuth";
+
+type FocusedField = "username" | "password" | null;
 
 export default function LoginScreen() {
   const { login } = useAuth();
+  const passwordRef = React.useRef<React.ComponentRef<typeof TextInput>>(null);
   const [username, setUsername] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
+  const [focusedField, setFocusedField] = React.useState<FocusedField>(null);
   const [errorMessage, setErrorMessage] = React.useState("");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   const canSubmit = username.trim().length > 0 && password.length > 0;
+  const isButtonDisabled = !canSubmit || isSubmitting;
 
   const handleLogin = async () => {
-    if (!canSubmit || isSubmitting) {
+    if (isButtonDisabled) {
       return;
     }
 
@@ -61,95 +73,159 @@ export default function LoginScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.screen}>
-            <View style={styles.formCard}>
-              <View style={{ alignItems: "center" }}>
-                <Image
-                  source={require("../assets/logos/user2.png")}
-                  style={{ width: 75, height: 75, marginVertical: 12 }}
-                />
-                {/* <View style={styles.logoWrap}>
-                  <Ionicons name="shield-checkmark" size={28} color="#FFFFFF" />
-                </View> */}
-                <Text style={styles.formTitle}>WMS88LOG</Text>
-                <Text style={styles.formSubtitle}>Masuk ke Sistem</Text>
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Username</Text>
-                <View style={styles.inputShell}>
-                  <Ionicons name="person-outline" size={18} color="#64748B" />
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Masukkan username"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    value={username}
-                    editable={!isSubmitting}
-                    onChangeText={setUsername}
-                    returnKeyType="next"
-                  />
-                </View>
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Password</Text>
-                <View style={styles.inputShell}>
-                  <Ionicons
-                    name="lock-closed-outline"
-                    size={18}
-                    color="#64748B"
-                  />
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Masukkan password"
-                    secureTextEntry={!showPassword}
-                    autoCapitalize="none"
-                    value={password}
-                    editable={!isSubmitting}
-                    onChangeText={setPassword}
-                    onSubmitEditing={handleLogin}
-                    returnKeyType="done"
-                  />
-                  <Pressable
-                    hitSlop={8}
-                    onPress={() => setShowPassword((prev) => !prev)}
-                  >
-                    <Ionicons
-                      name={showPassword ? "eye-off-outline" : "eye-outline"}
-                      size={18}
-                      color="#64748B"
-                    />
-                  </Pressable>
-                </View>
-              </View>
-
-              {errorMessage ? (
-                <Text style={styles.errorText}>{errorMessage}</Text>
-              ) : null}
-
-              <Pressable
-                style={({ pressed }) => [
-                  styles.loginButton,
-                  (!canSubmit || isSubmitting) && styles.loginButtonDisabled,
-                  pressed && canSubmit && !isSubmitting
-                    ? styles.loginButtonPressed
-                    : null,
-                ]}
-                disabled={!canSubmit || isSubmitting}
-                onPress={handleLogin}
-              >
-                {isSubmitting ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <>
-                    <Ionicons name="log-in-outline" size={18} color="#FFFFFF" />
-                    <Text style={styles.loginButtonText}>Login</Text>
-                  </>
-                )}
-              </Pressable>
-            </View>
+          <View style={styles.brand}>
+            <Image
+              source={require("../assets/logos/user2.png")}
+              style={styles.logo}
+            />
+            <Text style={styles.brandTitle}>WMS88LOG</Text>
+            <Text style={styles.brandSubtitle}>
+              Masuk ke akun checker gudang
+            </Text>
           </View>
+
+          <View style={styles.formCard}>
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Username</Text>
+              <View
+                style={[
+                  styles.inputShell,
+                  focusedField === "username" && styles.inputShellFocused,
+                ]}
+              >
+                <Ionicons
+                  name="person-outline"
+                  size={18}
+                  color={colors.textMuted}
+                />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Masukkan username"
+                  placeholderTextColor={colors.textMuted}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="username"
+                  textContentType="username"
+                  accessibilityLabel="Username"
+                  value={username}
+                  editable={!isSubmitting}
+                  onChangeText={setUsername}
+                  onFocus={() => setFocusedField("username")}
+                  onBlur={() => setFocusedField(null)}
+                  onSubmitEditing={() => passwordRef.current?.focus()}
+                  returnKeyType="next"
+                />
+              </View>
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Password</Text>
+              <View
+                style={[
+                  styles.inputShell,
+                  focusedField === "password" && styles.inputShellFocused,
+                ]}
+              >
+                <Ionicons
+                  name="lock-closed-outline"
+                  size={18}
+                  color={colors.textMuted}
+                />
+                <TextInput
+                  ref={passwordRef}
+                  style={styles.input}
+                  placeholder="Masukkan password"
+                  placeholderTextColor={colors.textMuted}
+                  secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                  autoComplete="current-password"
+                  textContentType="password"
+                  accessibilityLabel="Password"
+                  value={password}
+                  editable={!isSubmitting}
+                  onChangeText={setPassword}
+                  onFocus={() => setFocusedField("password")}
+                  onBlur={() => setFocusedField(null)}
+                  onSubmitEditing={handleLogin}
+                  returnKeyType="done"
+                />
+                <Pressable
+                  style={styles.iconButton}
+                  hitSlop={4}
+                  onPress={() => setShowPassword((prev) => !prev)}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    showPassword
+                      ? "Sembunyikan password"
+                      : "Tampilkan password"
+                  }
+                >
+                  <Ionicons
+                    name={showPassword ? "eye-off-outline" : "eye-outline"}
+                    size={20}
+                    color={colors.textMuted}
+                  />
+                </Pressable>
+              </View>
+            </View>
+
+            {errorMessage ? (
+              <View
+                style={styles.errorBanner}
+                accessibilityRole="alert"
+                accessibilityLiveRegion="polite"
+              >
+                <Ionicons
+                  name="alert-circle-outline"
+                  size={18}
+                  color={colors.danger}
+                />
+                <Text style={styles.errorText}>{errorMessage}</Text>
+              </View>
+            ) : null}
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.loginButton,
+                isButtonDisabled && styles.loginButtonDisabled,
+                pressed && !isButtonDisabled && styles.loginButtonPressed,
+              ]}
+              disabled={isButtonDisabled}
+              onPress={handleLogin}
+              accessibilityRole="button"
+              accessibilityLabel="Masuk"
+              accessibilityState={{
+                disabled: isButtonDisabled,
+                busy: isSubmitting,
+              }}
+            >
+              {isSubmitting ? (
+                <ActivityIndicator
+                  color={isButtonDisabled ? colors.textSub : "#FFFFFF"}
+                />
+              ) : (
+                <>
+                  <Ionicons
+                    name="log-in-outline"
+                    size={18}
+                    color={isButtonDisabled ? colors.textSub : "#FFFFFF"}
+                  />
+                  <Text
+                    style={[
+                      styles.loginButtonText,
+                      isButtonDisabled && styles.loginButtonTextDisabled,
+                    ]}
+                  >
+                    Login
+                  </Text>
+                </>
+              )}
+            </Pressable>
+          </View>
+
+          <Text style={styles.footerNote}>
+            Akses terbatas untuk checker gudang.
+          </Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -159,136 +235,130 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#E2E8F0",
+    backgroundColor: colors.bg,
   },
   keyboardContainer: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
-  },
-  screen: {
-    flex: 1,
     justifyContent: "center",
-    paddingHorizontal: 20,
-    gap: 16,
+    paddingHorizontal: layout.contentPadding,
+    paddingVertical: spacing.xxl,
+    gap: spacing.xl,
   },
-  heroCard: {
-    borderRadius: 22,
-    padding: 20,
-    backgroundColor: "#0F172A",
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.24,
-    shadowRadius: 10,
-    elevation: 8,
-  },
-  logoWrap: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    // backgroundColor: "#1D4ED8",
+  brand: {
     alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 14,
+    gap: spacing.sm,
   },
-  appTitle: {
-    color: "#FFFFFF",
-    fontSize: 24,
+  logo: {
+    width: 76,
+    height: 76,
+    borderRadius: radius.xxl,
+  },
+  brandTitle: {
+    fontSize: typography.h1,
     fontWeight: "800",
-    letterSpacing: 0.5,
+    color: colors.text,
+    letterSpacing: 0.3,
   },
-  appSubtitle: {
-    color: "#BFDBFE",
-    marginTop: 6,
-    fontSize: 13,
+  brandSubtitle: {
+    fontSize: typography.label,
+    color: colors.textSub,
+    textAlign: "center",
   },
   formCard: {
-    borderRadius: 22,
-    backgroundColor: "#FFFFFF",
-    padding: 20,
-    gap: 12,
-    shadowColor: "#1E293B",
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  formTitle: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: "#0F172A",
-  },
-  formSubtitle: {
-    fontSize: 13,
-    color: "#475569",
-    marginBottom: 4,
+    backgroundColor: colors.surface,
+    borderRadius: radius.xxl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.xl,
+    gap: spacing.lg,
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 3,
   },
   inputGroup: {
     gap: 6,
   },
   inputLabel: {
-    fontSize: 12,
+    fontSize: typography.caption,
     fontWeight: "700",
-    color: "#334155",
+    color: colors.textSub,
   },
   inputShell: {
     borderWidth: 1,
-    borderColor: "#CBD5E1",
-    backgroundColor: "#F8FAFC",
-    borderRadius: 12,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radius.lg,
     minHeight: 48,
-    paddingHorizontal: 12,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.xs,
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: spacing.sm,
+  },
+  inputShellFocused: {
+    borderColor: colors.primary,
+    backgroundColor: colors.surface,
   },
   input: {
     flex: 1,
-    fontSize: 14,
-    color: "#0F172A",
+    fontSize: typography.body,
+    color: colors.text,
+    paddingVertical: spacing.sm,
+  },
+  iconButton: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  errorBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    padding: spacing.sm + 2,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.dangerBorder,
+    backgroundColor: colors.dangerBg,
   },
   errorText: {
-    color: "#DC2626",
-    fontSize: 12,
-    marginTop: -2,
+    flex: 1,
+    fontSize: typography.caption,
+    color: colors.danger,
+    lineHeight: 17,
   },
   loginButton: {
-    marginTop: 4,
+    marginTop: spacing.xs,
     minHeight: 48,
-    borderRadius: 12,
-    backgroundColor: "#1D4ED8",
+    borderRadius: radius.lg,
+    backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",
-    gap: 8,
+    gap: spacing.sm,
   },
   loginButtonPressed: {
-    opacity: 0.85,
+    backgroundColor: colors.primaryDark,
   },
   loginButtonDisabled: {
-    backgroundColor: "#93C5FD",
+    backgroundColor: "#E2E8F0",
   },
   loginButtonText: {
     color: "#FFFFFF",
-    fontSize: 15,
+    fontSize: typography.title,
     fontWeight: "700",
   },
-  checkerQuickButton: {
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 40,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "#CBD5E1",
-    backgroundColor: "#F8FAFC",
+  loginButtonTextDisabled: {
+    color: colors.textSub,
   },
-  checkerQuickButtonPressed: {
-    opacity: 0.75,
-  },
-  checkerQuickButtonText: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: "#0F172A",
+  footerNote: {
+    textAlign: "center",
+    fontSize: typography.caption,
+    color: colors.textSub,
   },
 });

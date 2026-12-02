@@ -1,6 +1,8 @@
 import { MaterialIcons } from "@expo/vector-icons";
+import { useFocusEffect } from "@react-navigation/native";
 import { Camera, CameraView, type BarcodeScanningResult } from "expo-camera";
-import React, { useEffect, useRef, useState } from "react";
+import { setStatusBarStyle } from "expo-status-bar";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -12,17 +14,19 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import ItemDetailCard from "../components/ItemDetailCard";
 import { normalizeScanValue } from "../constants/scanNormalizer";
-import { useAuth } from "../hooks/useAuth";
+import { colors, radius } from "../constants/theme";
 import { fetchItemByBarcode, updateItemStatus } from "../services/itemService";
 import type { Item } from "../types/item";
 
 const CAMERA_SCAN_COOLDOWN_MS = 1800;
 
 export default function ScanQRScreen() {
-  const { user } = useAuth();
+  const insets = useSafeAreaInsets();
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
+  const [isTorchOn, setIsTorchOn] = useState(false);
   const [barcodeInput, setBarcodeInput] = useState("");
   const [selectedItem, setSelectedItem] = useState<Item | null>(null);
   const [showDetails, setShowDetails] = useState(false);
@@ -41,6 +45,13 @@ export default function ScanQRScreen() {
 
     requestCameraPermission();
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle(hasPermission === true ? "light" : "dark");
+      return () => setStatusBarStyle("dark");
+    }, [hasPermission]),
+  );
 
   const processLookup = async (
     rawValue: string,
@@ -209,6 +220,7 @@ export default function ScanQRScreen() {
             style={styles.camera}
             ref={cameraRef}
             ratio="16:9"
+            enableTorch={isTorchOn}
             barcodeScannerSettings={{
               barcodeTypes: [
                 "qr",
@@ -233,12 +245,19 @@ export default function ScanQRScreen() {
             </View>
             <View style={styles.bottomContainer}>
               <TouchableOpacity
-                style={styles.flashButton}
-                onPress={() => {
-                  // Flash toggle functionality can be added
-                }}
+                style={[styles.flashButton, { top: insets.top + 12 }]}
+                onPress={() => setIsTorchOn((prev) => !prev)}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  isTorchOn ? "Matikan lampu kamera" : "Nyalakan lampu kamera"
+                }
+                accessibilityState={{ selected: isTorchOn }}
               >
-                <MaterialIcons name="flash-on" size={28} color="#fff" />
+                <MaterialIcons
+                  name={isTorchOn ? "flash-on" : "flash-off"}
+                  size={28}
+                  color="#fff"
+                />
               </TouchableOpacity>
               <Text style={styles.instructionText}>
                 Arahkan kamera ke QR Code atau Barcode
@@ -246,6 +265,8 @@ export default function ScanQRScreen() {
               <TouchableOpacity
                 style={styles.galleryButton}
                 onPress={() => setIsCameraActive(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Masukkan kode secara manual"
               >
                 <MaterialIcons name="keyboard" size={28} color="#fff" />
               </TouchableOpacity>
@@ -407,7 +428,7 @@ const styles = StyleSheet.create({
   },
   permissionText: {
     fontSize: 13,
-    color: "#6B7280",
+    color: "#4B5563",
     textAlign: "center",
     lineHeight: 20,
   },
@@ -542,15 +563,19 @@ const styles = StyleSheet.create({
     color: "#111827",
   },
   clearButton: {
-    padding: 8,
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
   },
   scanButton: {
-    backgroundColor: "#2563EB",
+    backgroundColor: colors.primary,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    minHeight: 44,
     paddingVertical: 13,
-    borderRadius: 10,
+    borderRadius: radius.md,
     gap: 8,
   },
   scanButtonDisabled: {
@@ -647,8 +672,8 @@ const styles = StyleSheet.create({
     color: "#111827",
   },
   closeButton: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -662,14 +687,15 @@ const styles = StyleSheet.create({
   actionButton: {
     flex: 1,
     flexDirection: "row",
+    minHeight: 44,
     paddingVertical: 12,
-    borderRadius: 10,
+    borderRadius: radius.md,
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
   },
   primaryButton: {
-    backgroundColor: "#2563EB",
+    backgroundColor: colors.primary,
   },
   secondaryButton: {
     borderWidth: 1,
